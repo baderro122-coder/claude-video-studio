@@ -1,0 +1,19 @@
+.DS_Store
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.log
+examples/out/
+examples/stills/
+/study/
+
+# private working notes, not published
+docs/improvement-plan.md
+
+# models downloaded by tools/person.py
+tools/models/
