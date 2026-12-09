@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>من بيضة إلى طائر</title>
+<style>
+  html,body{margin:0;background:#2a2622;display:grid;place-items:center;height:100vh}
+  canvas{height:100vh;width:auto}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Zero-asset risograph film. draw(frame) is a pure function of the frame number.
+// LOOK (chosen for this subject): three riso inks — yolk YELLOW, life PINK, shell TEAL — on newsprint.
+// Every shape is a density per ink [y, p, t]; mid densities become screen-fixed halftone dots,
+// layers are knocked out (later shapes cover earlier ones), grained, slightly misregistered and multiplied.
+const W = 1080, H = 1920, FPS = 30, DUR = 30, FRAMES = FPS * DUR;
+const cv = document.getElementById('c'); const main = cv.getContext('2d');
+let ctx = main;
+const PAPER = '#F3EDE0';
+const INKS = [{ col: '#FFCF1F', ang: 0, off: [2, -1] }, { col: '#FF4F7E', ang: 75, off: [-2, 2] }, { col: '#0F8C92', ang: 15, off: [1, 2] }];
+const FONT = (w, s) => `${w} ${s}px Cairo, "Noto Naskh Arabic", "Geeza Pro", sans-serif`;
+
+// ---------- math ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const easeIn = t => Math.pow(clamp(t), 3);
+const back = (t, c = 1.7) => { t = clamp(t); return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const mixD = (a, b, k) => a.map((v, i) => lerp(v, b[i], clamp(k)));
+function hash2(a, b) { let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }
+function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+// ---------- storyboard (single source of truth) ----------
+const BPM = 96, BEAT = 60 / BPM, BAR = BEAT * 4, b = n => n * BEAT;   // bar = 2.5 s
+const CUT = [0, 2.5, 5, 7.5, 10, 12.5, 15, 17.5, 22.5, 25, 30];
+const SHOT_NAMES = ['title', 'cells', 'heart', 'embryo', 'embryoClose', 'egg', 'hatch', 'grow', 'practice', 'flight'];
+const shotAt = t => { let i = 0; while (i < CUT.length - 2 && t >= CUT[i + 1]) i++; return i; };
+const EVENTS = [
+  [b(5), 'bloop', 1], [b(6), 'bloop', 2], [b(7), 'bloop', 3],                                  // cell divisions
+  ...[8, 9, 10, 11, 12, 13, 14, 15].map(n => [b(n), 'heart']),                                 // heartbeats
+  [b(20), 'bloop', 4],
+  [b(20), 'tap'], [b(21), 'tap'], [b(22), 'tap'], [b(22.5), 'crack'], [b(23), 'crack'], [b(23.5), 'crack'],   // wobble + cracks
+  [b(24), 'split'],
+  [b(24.25), 'chirp'], [b(25), 'chirp'], [b(26), 'chirp'], [b(27), 'chirp'],
+  [b(30.5), 'wings'], [b(32), 'chirp'], [b(32.3), 'chirp'], [b(33.6), 'wings'],                   // parent arrives, feeds, leaves
+  [b(35), 'chirp'], [b(36), 'wings'], [b(37), 'wings'], [b(38), 'wings'],                       // flap practice
+  [b(40), 'whoosh'], [b(41), 'chirp'], [b(42.4), 'chirp'], [b(44), 'chime'],
+];
+// day header: label + number, stepping on bars and half bars
+const DAYS = [[2.5, 'egg', 1], [5, 'egg', 3], [7.5, 'egg', 5], [8.75, 'egg', 7], [10, 'egg', 9], [11.25, 'egg', 11], [12.5, 'egg', 12],
+  [15, 'chick', 1], [17.5, 'chick', 2], [18.75, 'chick', 4], [20, 'chick', 6], [21.25, 'chick', 9], [22.5, 'chick', 13], [25, 'chick', 15]];
+const CAPS = [
+  [2.5, 5, 'اليوم الأول: الخلية تنقسم مرةً بعد مرة'],
+  [5, 7.5, 'ينبض القلب وتمتد الأوعية الدموية'],
+  [7.5, 10, 'تتكوّن العين والجناحان والساقان'],
+  [10, 12.5, 'يكبر الجنين ويمتصّ الصفار'],
+  [12.5, 15, 'يكسر القشرة بـ«سِنّ البيضة»'],
+  [15, 17.5, 'فرخٌ عارٍ مغمض العينين'],
+  [17.5, 22.5, 'الأبوان يُطعمانه… فيكسوه الريش'],
+  [22.5, 25, 'يتمرّن على الطيران'],
+];
+
+// ---------- riso engine ----------
+const LAY = INKS.map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; });
+let K = 0;              // current ink index while drawing a layer
+let BOIL = 0;
+// halftone tiles per density (11 levels), drawn as dots; used as screen-fixed patterns
+const TILE = 8;
+const PAT = INKS.map(() => Array.from({ length: 11 }, (_, i) => {
+  const d = i / 10, c = document.createElement('canvas'); c.width = c.height = TILE; const x = c.getContext('2d');
+  if (d >= 1) { x.fillStyle = '#000'; x.fillRect(0, 0, TILE, TILE); }
+  else if (d > .62) { x.fillStyle = '#000'; x.fillRect(0, 0, TILE, TILE); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(TILE / 2, TILE / 2, TILE * Math.sqrt((1 - d) / Math.PI), 0, 7); x.fill(); }
+  else if (d > 0) { x.fillStyle = '#000'; x.beginPath(); x.arc(TILE / 2, TILE / 2, TILE * Math.sqrt(d / Math.PI), 0, 7); x.fill(); }
+  return c;
+}));
+let PATS = null;
+function tone(d) {
+  const i = Math.round(clamp(d) * 10); if (i >= 10) return '#000';
+  const p = PATS[K][i]; const m = ctx.getTransform().inverse(); m.rotateSelf(INKS[K].ang); p.setTransform(m); return p;
+}
+// shape: fn builds a path on ctx. d = [y, p, t]. opaque = knock out what is under it in every ink.
+function P(d, fn, opaque = true) {
+  const v = d[K] || 0;
+  if (opaque) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; fn(); ctx.fill(); ctx.restore(); }
+  if (v > 0.02) { ctx.fillStyle = tone(v); fn(); ctx.fill(); }
+}
+function S(d, fn, w) { const v = d[K] || 0; if (v <= .02) return; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = v >= .95 ? '#000' : tone(v); fn(); ctx.stroke(); ctx.restore(); }
+function KO(fn) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; fn(); ctx.fill(); ctx.restore(); } // paper (white) shape
+function T(d, txt, x, y, size, weight = 900, opaque = false, align = 'center') {
+  const v = d[K] || 0; ctx.save(); ctx.font = FONT(weight, size); ctx.direction = 'rtl'; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (opaque) { ctx.globalCompositeOperation = 'destination-out'; ctx.fillText(txt, x, y); ctx.globalCompositeOperation = 'source-over'; }
+  if (v > .02) { ctx.fillStyle = v >= .95 ? '#000' : tone(v); ctx.fillText(txt, x, y); } ctx.restore();
+}
+// paths
+const E = (x, y, rx, ry, r = 0) => () => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), r, 0, Math.PI * 2); };
+const POLY = (pts, close = true) => () => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (close) ctx.closePath(); };
+const SMOOTH = (pts, close = true) => () => { ctx.beginPath(); const P2 = close ? [...pts, pts[0], pts[1]] : pts;
+  ctx.moveTo(...(close ? [(P2[0][0] + P2[1][0]) / 2, (P2[0][1] + P2[1][1]) / 2] : P2[0]));
+  for (let i = 1; i < P2.length - 1; i++) ctx.quadraticCurveTo(P2[i][0], P2[i][1], (P2[i][0] + P2[i + 1][0]) / 2, (P2[i][1] + P2[i + 1][1]) / 2);
+  if (!close) ctx.lineTo(...P2[P2.length - 1]); else ctx.closePath(); };
+function eggPts(w, h, n = 90) { const o = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; o.push([(w / 2) * Math.sin(a) * (1 - .13 * Math.cos(a)), -(h / 2) * Math.cos(a)]); } return o; }
+const EGGP = (cx, cy, w, h) => POLY(eggPts(w, h).map(([x, y]) => [cx + x, cy + y]));
+function at(x, y, s, r, fn) { ctx.save(); ctx.translate(x, y); if (r) ctx.rotate(r); if (s !== 1) ctx.scale(s, s); fn(); ctx.restore(); }
+
+// ---------- palette as ink densities [yellow, pink, teal] ----------
+const LINE = [0, .8, 1], DARK = [.5, .9, 1], BROWN = [.78, .55, .5], BROWN_D = [.85, .7, .75], BELLY = [.28, .14, .06],
+      CREAM = [.16, .06, 0], SKIN = [.32, .48, 0], SKIN_D = [.45, .68, .08], GREY = [.12, .15, .4], YOLK = [1, .14, 0],
+      LEAF = [.9, 0, .7], LEAF_D = [.9, .25, 1], TWIG = [.7, .5, .6], SHELL = [.1, .05, .16], RED = [.35, 1, .05], BEAKY = [1, .2, 0];
+
+// ---------- background (screen space) ----------
+function sky(t) {
+  // sun: solid yellow disc with a halftone halo, it travels as the days pass (time-lapse)
+  const days = simDays(t), ph = days % 1, sx = lerp(-160, W + 160, ph), sy = 560 - Math.sin(ph * Math.PI) * 300;
+  P([.35, .05, 0], E(sx, sy, 240, 240), false); P([1, .1, 0], E(sx, sy, 150, 150), false);
+  // clouds racing: teal halftone with a paper core
+  const cs = t < 2.5 ? t * 60 : 150 + (t - 2.5) * 260;
+  [[0, 380, 1], [600, 760, .8], [1100, 260, 1.2], [1500, 980, .7]].forEach(([x0, y, s], i) => {
+    const x = ((x0 + cs * (.7 + i * .15)) % 1800) - 360;
+    const blob = () => { ctx.beginPath(); for (const [dx, dy, r] of [[0, 0, 60], [62, -30, 72], [130, 0, 58], [70, 18, 60], [-50, 12, 44]]) { ctx.moveTo(x + (dx + r) * s, y + dy * s); ctx.arc(x + dx * s, y + dy * s, r * s, 0, 7); } };
+    P([0, 0, .22], blob, false); KO(() => { ctx.save(); ctx.translate(-8 * s, -10 * s); blob(); ctx.restore(); });
+  });
+  // hills
+  const hill = (base, amp, f, ph) => () => { ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, base - Math.sin(x / f + ph) * amp); ctx.lineTo(W, H); ctx.closePath(); };
+  P([.45, 0, .3], hill(1520, 50, 170, 1)); P([.75, .05, .55], hill(1660, 70, 230, 3));
+}
+const simDays = t => t < 2.5 ? .25 : t < 15 ? lerp(.3, 12.3, (t - 2.5) / 12.5) : lerp(12.3, 27.3, clamp((t - 15) / 12));
+
+// ---------- the outer world (world units; nest centre at 0,0) ----------
+const TW = (() => { const r = rng(5), o = []; for (let i = 0; i < 180; i++) o.push([r(), r(), r(), r(), r()]); return o; })();
+const SPECK = (() => { const r = rng(9), o = []; for (let i = 0; i < 46; i++) o.push([r() * 2 - 1, r() * 2 - 1, 2 + r() * r() * 9, r()]); return o; })();
+const CRACK = (() => { const r = rng(41), o = []; for (let i = 0; i <= 12; i++) o.push([1 - i / 12 * 2, (i % 2 ? -1 : 1) * .05 + (r() - .5) * .02 - .07]); return o; })();
+function branch() {
+  const body = () => { ctx.beginPath(); ctx.moveTo(-900, 190); ctx.bezierCurveTo(-400, 130, 0, 105, 300, 110); ctx.bezierCurveTo(500, 112, 700, 60, 950, 30);
+    ctx.lineTo(950, 62); ctx.bezierCurveTo(700, 95, 500, 150, 300, 152); ctx.bezierCurveTo(0, 150, -400, 180, -900, 250); ctx.closePath(); };
+  P(BROWN_D, body); S([0, .4, 1], () => { for (let i = 0; i < 14; i++) { const x = -850 + i * 120, y = 150 - i * 6 + (i % 3) * 5; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 50, y - 4, x + 110, y + 2); } }, 3);
+  const r = rng(12); for (let i = 0; i < 14; i++) { const u = r(), x = u < .5 ? lerp(-850, -330, u / .5) : lerp(360, 900, (u - .5) / .5), y = x < 300 ? lerp(220, 130, (x + 900) / 1200) : lerp(130, 45, (x - 300) / 650);
+    const a = (r() < .5 ? -1 : 1) * (.9 + r() * .8) - .3, L = 90 + r() * 50;
+    at(x, y, 1, a, () => { const lf = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(L * .5, -L * .32, L, 0); ctx.quadraticCurveTo(L * .5, L * .32, 0, 0); };
+      P(r() < .5 ? LEAF : LEAF_D, lf); S([0, 0, 1], () => { ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(L * .9, 0); }, 2.5); }); }
+}
+const NEST_BACK = () => { ctx.beginPath(); ctx.ellipse(0, -14, 250, 80, 0, 0, 7); };
+const NEST_FRONT = () => { ctx.beginPath(); ctx.moveTo(-252, -14); ctx.bezierCurveTo(-246, 96, -120, 140, 0, 140); ctx.bezierCurveTo(120, 140, 246, 96, 252, -14); ctx.bezierCurveTo(160, 36, -160, 36, -252, -14); ctx.closePath(); };
+function nestBack() { P([.6, .55, .8], NEST_BACK); P([.75, .8, 1], E(0, -8, 200, 54)); }
+function nestFront() {
+  P(BROWN, NEST_FRONT);
+  ctx.save(); NEST_FRONT(); ctx.clip();
+  for (const [a, b2, c, d, e] of TW) { const x = (a - .5) * 520, y = b2 * 150 - 10, L = 40 + c * 90, ang = (d - .5) * .9 + x / 900;
+    S(e < .33 ? [0, .5, 1] : e < .66 ? [.9, .6, .5] : [.3, .1, 0], () => { ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * L / 2, y - Math.sin(ang) * L / 2); ctx.quadraticCurveTo(x, y - 6 + d * 12, x + Math.cos(ang) * L / 2, y + Math.sin(ang) * L / 2); }, 2.5 + c * 3); }
+  ctx.restore();
+  S([.4, .1, 0], () => { ctx.beginPath(); ctx.ellipse(0, -14, 250, 80, 0, .12, Math.PI - .12); }, 9);
+  S(LINE, NEST_FRONT, 3.5);
+}
+function egg(w, h, part = 'whole') {
+  ctx.save();
+  if (part !== 'whole') { const C = CRACK.map(([u, v]) => [u * w * .6, v * h]); ctx.beginPath(); ctx.moveTo(w, C[0][1]); C.forEach(p => ctx.lineTo(...p)); ctx.lineTo(-w, C[C.length - 1][1]);
+    if (part === 'top') { ctx.lineTo(-w, -h); ctx.lineTo(w, -h); } else { ctx.lineTo(-w, h); ctx.lineTo(w, h); } ctx.closePath(); ctx.clip(); }
+  const shape = EGGP(0, 0, w, h);
+  P(SHELL, shape); P([.04, .02, .32], () => { ctx.beginPath(); ctx.ellipse(w * .12, h * .14, w * .42, h * .42, 0, 0, 7); }, false);
+  ctx.save(); shape(); ctx.clip(); for (const [u, v, s, k] of SPECK) P(k < .5 ? [.55, .6, .55] : [.4, .5, .8], E(u * w * .5, v * h * .5, s * w / 150, s * .75 * w / 150, u * 3), false); ctx.restore();
+  KO(E(-w * .2, -h * .26, w * .07, h * .11, -.35));
+  S(LINE, shape, Math.max(3, w / 45));
+  if (part !== 'whole') S(LINE, POLY(CRACK.map(([u, v]) => [u * w * .6, v * h]), false), Math.max(3, w / 45));
+  ctx.restore();
+}
+
+// ---------- bird rig (origin = ground under feet, facing +x) ----------
+function wingPath(s, L, spread) { return () => { ctx.beginPath();
+  if (spread) { ctx.moveTo(0, -s * .06); ctx.quadraticCurveTo(-L * .5, -s * .25, -L * 1.15, -s * .06); for (let i = 0; i < 5; i++) { ctx.lineTo(-L * (1.1 - i * .17), s * .05 + i * s * .025); ctx.lineTo(-L * (1 - i * .17), s * .0 + i * s * .02); } ctx.quadraticCurveTo(-L * .2, s * .15, 0, s * .08); }
+  else { ctx.moveTo(0, -s * .08); ctx.quadraticCurveTo(-L * .6, -s * .15, -L, s * .02); ctx.lineTo(-L * .88, s * .06); ctx.lineTo(-L * .8, s * .03); ctx.quadraticCurveTo(-L * .5, s * .17, 0, s * .1); }
+  ctx.closePath(); }; }
+function wing(p, far) {
+  const s = p.s, m = p.m, fe = p.fe; ctx.save(); ctx.translate(s * lerp(.02, .1, m), -s * lerp(.62, .66, m));
+  const L = s * lerp(.26, .8, m), spread = !!p.flight || (p.wing || 0) > .05;
+  if (p.flight) { ctx.rotate((p.flap || 0) * (far ? .9 : 1) + (far ? .14 : 0)); ctx.scale(far ? .85 : 1.12, 1); } else ctx.rotate(lerp(.15, .12, m) + (p.wing || 0) * 1.5);
+  const path = wingPath(s, L, spread);
+  P(far ? BROWN_D : mixD(SKIN_D, [.7, .5, .55], fe), path);
+  if (fe > .5) { ctx.save(); path(); ctx.clip(); const k = clamp((fe - .5) * 2);
+    for (let i = 0; i < 6; i++) { const x = -L * (.18 + i * .15); P(mixD(SKIN_D, DARK, k), E(x, s * .02, L * .09, s * .085, .5)); S(mixD([0, 0, 0], [.6, .2, 0], k), E(x, s * .02, L * .09, s * .085, .5), s * .02); }
+    P(mixD([0, 0, 0], CREAM, k), E(-L * .32, -s * .05, L * .16, s * .028, -.1)); ctx.restore(); }
+  else if (fe > .12) { const k = clamp((fe - .12) * 3); for (let i = 0; i < 7; i++) { const x = -L * (.15 + i * .12); S([0, .3 * k, .6 * k], POLY([[x, -s * .02], [x - L * .12, s * .05]], false), s * .035); } }
+  S(LINE, path, s * .028); ctx.restore();
+}
+const bodyPath = (s, m) => E(0, -s * .48, s * .5, s * lerp(.44, .33, m), lerp(0, -.18, m));
+function headOf(p) { const s = p.s, m = p.m; return { hr: s * lerp(.36, .25, m), hx: s * lerp(.32, .48, m) + (p.hdx || 0) * s, hy: -s * lerp(.78, .86, m) + (p.hdy || 0) * s }; }
+function bird(p) {
+  const s = p.s, m = p.m, fe = p.fe, lw = s * .028; ctx.save();
+  if (p.shadow) P([.2, .2, .3], E(s * .05, s * .02, s * .48, s * .08), false);
+  const sq = p.sq || 1; ctx.scale(1 / sq, sq); ctx.rotate(p.tilt || 0);
+  const body = mixD(SKIN, BROWN, fe);
+  if (m > .2) { const tl = s * .64 * prog(m, .2, 1), up = p.tailUp || 0; const tp = POLY([[-s * .36, -s * .52], [-s * .36 - tl, -s * .5 - tl * .3 + up], [-s * .3 - tl * .95, -s * .38 - tl * .12 + up], [-s * .26, -s * .36]]);
+    P(mixD(SKIN_D, BROWN_D, fe), tp); S(LINE, tp, lw); }
+  if (p.flight) wing(p, true);
+  if (m > .35) { const lg = s * .22 * prog(m, .35, .8);
+    if (!p.flight) for (const dx of [-.06, .12]) S(dx < 0 ? [.4, .5, .5] : [.55, .65, .35], POLY([[dx * s, -s * .22], [dx * s + s * .03, -s * .22 + lg], [dx * s + s * .16, -s * .22 + lg]], false), s * .045);
+    else S([.55, .65, .35], POLY([[-.02 * s, -s * .26], [-s * .22, -s * .12]], false), s * .045); }
+  const bp = bodyPath(s, m); P(body, bp);
+  ctx.save(); bp(); ctx.clip();
+  P(mixD([.2, .3, 0], BELLY, fe), E(s * .12, -s * .36, s * .37, s * lerp(.3, .22, m), lerp(0, -.25, m)));
+  if (fe < .3) P([.3, .45 * (1 - fe / .3), 0], E(s * .05, -s * .3, s * .2, s * .14), false);       // yolk sac visible through skin
+  if (fe > .35) { const r = rng(21), k = clamp((fe - .35) * 2); for (let i = 0; i < 26; i++) { const x = (r() - .5) * s, y = -s * .48 + (r() - .5) * s * .6; S([.3 * k, .3 * k, .55 * k], POLY([[x, y], [x - s * .07, y + s * .02]], false), s * .016); } }
+  if (p.wet > 0) KO(E(-s * .12, -s * .7, s * .2 * p.wet, s * .06 * p.wet, -.4));
+  ctx.restore();
+  if (fe > .12 && fe < .8) { const k = clamp((fe - .12) * 3) * (1 - prog(fe, .55, .8)); for (let i = 0; i < 10; i++) { const a = -2.55 + i * .2, cx = Math.cos(a) * s * .45, cy = -s * .48 + Math.sin(a) * s * lerp(.4, .3, m), ox = Math.cos(a) * s * .1, oy = Math.sin(a) * s * .1;
+      S([.1 * k, .2 * k, .55 * k], POLY([[cx, cy], [cx + ox, cy + oy]], false), s * .03); S([.5 * k, .2 * k, 0], POLY([[cx + ox * .7, cy + oy * .7], [cx + ox * 1.1, cy + oy * 1.1]], false), s * .026); } }
+  S(LINE, bp, lw);
+  if (!p.flight) wing(p, false);
+  const { hr, hx, hy } = headOf(p), hp = E(hx, hy, hr, hr);
+  P(body, hp);
+  const mk = prog(fe, .72, 1);
+  if (mk > 0) { ctx.save(); hp(); ctx.clip(); P(mixD(body, GREY, mk), E(hx - hr * .05, hy - hr * .62, hr * .98, hr * .56)); P(mixD(body, CREAM, mk), E(hx + hr * .08, hy + hr * .45, hr * .78, hr * .42)); P(mixD(body, [.8, .75, .3], mk), E(hx - hr * .38, hy - hr * .05, hr * .6, hr * .22, -.2)); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, -s * .48, s * .5, s * .33, -.18, 0, 7); ctx.ellipse(hx, hy, hr, hr, 0, 0, 7); ctx.clip(); P(mixD(body, DARK, mk), E(hx + hr * .25, hy + hr * 1.05, hr * .3, hr * .5, -.5)); ctx.restore(); }
+  if (fe < .4 && m < .5) for (let i = 0; i < 6; i++) { const a = -2.3 + i * .28; S([0, .25, .5], () => { ctx.beginPath(); ctx.moveTo(hx + Math.cos(a) * hr, hy + Math.sin(a) * hr); ctx.quadraticCurveTo(hx + Math.cos(a) * hr * 1.35 + s * .03, hy + Math.sin(a) * hr * 1.35 - s * .05, hx + Math.cos(a) * hr * 1.55, hy + Math.sin(a) * hr * 1.45); }, s * .014); }
+  S(LINE, hp, lw);
+  // beak
+  const bl = hr * lerp(.95, .85, m), bw = hr * lerp(.62, .34, m), gape = (p.gape || 0) * lerp(1, .25, m), bx = hx + hr * .82, by = hy + hr * .08, bk = prog(m, .55, 1);
+  if (gape > .05) P([.7, 1, 0], POLY([[bx - hr * .05, by + bw * .05], [bx + bl * .78, by - gape * bw * .45], [bx + bl * .72, by + gape * bw * .78]]));
+  const lower = POLY([[bx - hr * .05, by + bw * .08], [bx + bl * .9, by + gape * bw * .9 + bw * .05], [bx - hr * .12, by + bw * .45]]);
+  const upper = POLY([[bx - hr * .12, by - bw * .5], [bx + bl, by - gape * bw * .6], [bx - hr * .05, by + bw * .08]]);
+  P(mixD(BEAKY, [.3, .4, .6], bk), lower); S(LINE, lower, s * .02); P(mixD([1, .3, 0], [.25, .45, .75], bk), upper); S(LINE, upper, s * .02);
+  if (m < .75) P([1 - m / .75, .1 * (1 - m / .75), 0], E(bx - hr * .06, by + bw * .1, bw * .3, bw * .3));
+  // eye: closed bulge, or open with two paper highlights
+  const ex = hx + hr * .3, ey = hy - hr * .12, er = hr * lerp(.3, .2, m), op = p.eye || 0;
+  if (op < .5) { P(mixD([.1, .55, .55], body, op * 2), E(ex, ey, er * 1.25, er * 1.1)); S(LINE, () => { ctx.beginPath(); ctx.moveTo(ex - er, ey); ctx.quadraticCurveTo(ex, ey + er * .4, ex + er, ey); }, s * .018); }
+  else { P(DARK, E(ex, ey, er, er * op)); KO(E(ex + er * .32, ey - er * .34, er * .32, er * .32)); KO(E(ex - er * .35, ey + er * .35, er * .13, er * .13)); }
+  ctx.restore();
+}
+function grub(s) { for (let i = 4; i >= 0; i--) { P([.9, 0, .55], E(-i * s * .07, Math.sin(i) * s * .02, s * .055, s * .05)); S(LINE, E(-i * s * .07, Math.sin(i) * s * .02, s * .055, s * .05), s * .012); } }
+
+// chick / parent tracks over global time
+function chick(t) {
+  const p = { s: 100, m: 0, fe: 0, eye: 0, gape: 0, wing: 0, wet: 0, tilt: 0, sq: 1, flight: false, hdx: 0, hdy: 0, tailUp: 0, x: 0, y: -60, shadow: 0 };
+  const em = back(prog(t, 15, 15.6), 1.4); p.s = lerp(80, 100, prog(t, 15, 17.5)); p.y = lerp(-20, -58, em); p.wet = 1 - prog(t, 16.5, 19);
+  p.hdy = lerp(.25, 0, easeOut(prog(t, 15.1, 16.4))); p.tilt = Math.sin(t * 5) * .04 * (1 - prog(t, 16, 17.5));
+  if (t >= 15 && t < 22.5) { const ph = ((t - 15) / BEAT) % 1, beg = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; const par = prog(t, 19.3, 19.6) * (1 - prog(t, 20.1, 20.3));
+    const g = Math.max(beg * (t < 17.5 ? 1 : .55), par); p.gape = t > 20.05 && t < 20.35 ? .15 : g; p.hdy = -g * .2 + (t < 16.4 ? p.hdy : 0); p.hdx = g * .05; p.sq = 1 + g * .05; }
+  p.m = t < 17.5 ? 0 : lerp(0, 1, prog(t, 17.5, 25)); p.s = t < 17.5 ? p.s : lerp(100, 150, prog(t, 17.5, 25));
+  p.fe = t < 17.5 ? 0 : clamp(lerp(0, 1, prog(t, 18, 23.5)));
+  p.eye = easeOut(prog(t, 18.6, 19.1)); if (t > 21 && t < 25) { const k = (t * .8) % 1; if (k > .93) p.eye = Math.abs(k - .965) / .035; }
+  if (t >= 22.5) { p.y = -70; p.shadow = 1; }
+  if (t >= 22.5 && t < 24.4) { const k = (t - 22.5) / BEAT, ph = k % 1, on = ph < .55; p.wing = on ? Math.sin(ph / .55 * Math.PI) * .95 : 0; p.y -= on ? Math.sin(ph / .55 * Math.PI) * 16 : 0; p.tailUp = on ? 8 : 0; }
+  if (t >= 24.4 && t < 25) { const k = prog(t, 24.4, 25); p.sq = lerp(1, 1.22, ease(k)); p.y += k * 12; p.tilt = lerp(0, .12, k); p.tailUp = k * 12; }
+  if (t >= 25) { p.flight = true; p.m = 1; p.fe = 1; p.eye = 1; p.gape = 0; p.shadow = 0;
+    const k = prog(t, 25, 27.6), u = easeIn(k) * .45 + k * .55, P0 = [0, -80], P1 = [280, -460], P2 = [60, -1000], P3 = [330, -1180], iu = 1 - u;
+    p.x = iu ** 3 * P0[0] + 3 * iu * iu * u * P1[0] + 3 * iu * u * u * P2[0] + u ** 3 * P3[0]; p.y = iu ** 3 * P0[1] + 3 * iu * iu * u * P1[1] + 3 * iu * u * u * P2[1] + u ** 3 * P3[1];
+    const dx = 3 * iu * iu * (P1[0] - P0[0]) + 6 * iu * u * (P2[0] - P1[0]) + 3 * u * u * (P3[0] - P2[0]), dy = 3 * iu * iu * (P1[1] - P0[1]) + 6 * iu * u * (P2[1] - P1[1]) + 3 * u * u * (P3[1] - P2[1]);
+    p.tilt = clamp(Math.atan2(dy, dx) * .35, -.45, .2); p.dir = Math.atan2(dy, dx); p.flap = Math.sin((t - 25) * 2 * Math.PI * (BPM / 60) * 2) * .95 + .55; p.sq = t < 25.12 ? .82 : 1; p.s = lerp(150, 125, k);
+    if (t > 27.6) { const h = t - 27.6; p.x += Math.sin(h * 1.3) * 40; p.y += Math.sin(h * 2.1) * 18; p.tilt = Math.sin(h * 1.3) * .08 - .1; } }
+  return p;
+}
+function parent(t) {
+  if (t < 18.9 || t > 21.4) return null;
+  const p = { s: 145, m: 1, fe: 1, eye: 1, gape: 0, wing: 0, tilt: 0, sq: 1, flight: false, x: 0, y: 0, shadow: 0 };
+  if (t < 19.3) { const k = easeOut(prog(t, 18.9, 19.3)); p.flight = true; p.x = lerp(600, 225, k); p.y = lerp(-560, -30, k) - Math.sin(k * Math.PI) * 60; p.flap = Math.sin(t * 24) * .9 + .5; p.tilt = -.15; }
+  else if (t < 21) { p.x = 225; p.y = -30; p.shadow = 1; p.sq = 1 + .18 * Math.sin(prog(t, 19.3, 19.5) * Math.PI); const lean = prog(t, 19.55, 19.95) * (1 - prog(t, 20.25, 20.55)); p.tilt = .35 * lean; p.x -= lean * 40; }
+  else { const k = easeIn(prog(t, 21, 21.4)); p.flight = true; p.x = lerp(225, 720, k); p.y = lerp(-30, -620, k); p.flap = Math.sin(t * 26) * .95 + .5; p.tilt = -.3; }
+  p.carry = t < 20.05; return p;
+}
+
+// ---------- outer world scene ----------
+function outer(t) {
+  branch(); nestBack();
+  const EW = 150, EH = 200, eb = -22;
+  if (t < 15) {
+    let wob = 0; if (t > 12.5) { const k = (t - 12.5) / BEAT, ph = k % 1; wob = (ph < .4 ? Math.sin(ph / .4 * Math.PI * 2) : 0) * .08 * (k > 2 ? 1.5 : 1); }
+    at(0, eb, 1, wob, () => { at(0, -EH / 2, 1, 0, () => { egg(EW, EH);
+      const cp = prog(t, b(22.5) - .05, b(23.9)); if (cp > 0) { const C = CRACK.map(([u, v]) => [u * EW * .6, v * EH]), n = C.length - 1, up = cp * n, Q = [C[0]];
+        for (let k = 1; k <= Math.ceil(up); k++) { const f = Math.min(1, up - (k - 1)); Q.push([lerp(C[k - 1][0], C[k][0], f), lerp(C[k - 1][1], C[k][1], f)]); }
+        ctx.save(); EGGP(0, 0, EW, EH)(); ctx.clip(); S(LINE, POLY(Q, false), 4); ctx.restore();
+        if (t > 14.4) { const k = prog(t, 14.4, 14.8); P(BEAKY, POLY([[EW * .5 - 6, -EH * .1], [EW * .5 + 18 * k, -EH * .06], [EW * .5 - 6, -EH * .02]])); } } }); });
+  } else {
+    const k = t - 15;
+    const c = chick(t); at(c.x, c.y, 1, 0, () => bird(c));
+    if (k < 2.2) { at(-k * 260, eb - EH / 2 - 260 * k + 520 * k * k, 1, -k * 3.2, () => egg(EW, EH, 'top')); }   // cap flies left
+    const shA = 1 - prog(t, 20.6, 21.6); if (shA > 0) at(lerp(0, -170, prog(t, 20.6, 21.6)) + (k < .3 ? k * 40 : 12), eb + 34 * prog(t, 20.6, 21.6), 1, -prog(t, 20.6, 21.6) * .5, () => at(0, -EH / 2, 1, 0, () => { if (shA > .5) egg(EW, EH, 'bottom'); }));
+    if (k < .5) { const r = rng(3); for (let j = 0; j < 14; j++) { const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 200 + r() * 160; at(Math.cos(a) * sp * k, eb - EH * .55 + Math.sin(a) * sp * k + 500 * k * k, 1, j + k * 8, () => { P(SHELL, POLY([[-7, -4], [7, -5], [5, 5], [-6, 4]])); S(LINE, POLY([[-7, -4], [7, -5], [5, 5], [-6, 4]]), 2); }); } }
+  }
+  nestFront();
+  const pp = parent(t); if (pp) at(pp.x, pp.y, 1, 0, () => { ctx.scale(-1, 1); bird(pp); if (pp.carry) { const { hr, hx, hy } = headOf(pp); at(hx + hr * 1.7, hy + hr * .2, 1, .3, () => grub(100)); } });
+  if (t >= 25) { const c = chick(t); at(c.x, c.y, 1, 0, () => bird(c)); }
+}
+
+// ---------- inside the egg (screen-ish space; centre 540,1060) ----------
+const XS = { x: 540, y: 1080, w: 860, h: 1160 };
+const VES = (() => { const r = rng(55), V = []; for (let k = 0; k < 7; k++) { const a0 = k / 7 * Math.PI * 2 + r() * .4;
+  (function g(x, y, a, len, d, t0) { if (d > 5) return; const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len; V.push([x, y, x2, y2, t0, Math.max(.6, 3.2 - d * .5)]); for (let i = 0; i < 2; i++) g(x2, y2, a + (r() - .5) * 1.4, len * (.6 + r() * .25), d + 1, t0 + .14); })(0, 0, a0, .17, 0, 0); } return V; })();
+function cellPositions(n, R) { // n = 1,2,4,8,16 packed on a disc
+  const o = []; if (n === 1) return [[0, 0, R]]; const rr = R / Math.sqrt(n) * 1.05;
+  for (let i = 0; i < n; i++) { const a = i * 2.39996, r = Math.sqrt((i + .5) / n) * (R - rr); o.push([Math.cos(a) * r, Math.sin(a) * r, rr]); } return o;
+}
+function inside(t) {
+  const { x: X, y: Y, w, h } = XS; const shell = EGGP(X, Y, w, h), inner = EGGP(X, Y, w * .93, h * .95);
+  P([.12, .04, .2], shell); P([.06, .02, .08], inner);
+  ctx.save(); inner(); ctx.clip();
+  P([.03, 0, .18], E(X, Y + h * .46, w * .38, h * .085));                                       // air cell (blunt end)
+  const shrink = prog(t, 10, 12.5), yr = h * .27 * lerp(1, .55, ease(shrink)), yy = Y + lerp(20, h * .16, ease(shrink));
+  for (const sg of [-1, 1]) S([.25, .05, 0], () => { ctx.beginPath(); for (let k = 0; k <= 30; k++) { const v = k / 30; const px = X + Math.sin(v * 22) * 7 * (1 - v * .5), py = yy + sg * (yr + v * h * .16); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } }, 6);
+  P(YOLK, E(X, yy, yr, yr)); P([1, .35, 0], E(X + yr * .18, yy + yr * .2, yr * .8, yr * .78), false);
+  for (let k = 1; k < 5; k++) S([0, .35, 0], E(X, yy + yr * .04, yr * k / 5, yr * k / 5 * .96), 2);
+  KO(() => { ctx.beginPath(); ctx.arc(X - yr * .1, yy - yr * .1, yr * .8, Math.PI * 1.08, Math.PI * 1.42); ctx.lineWidth = 10; ctx.stroke(); ctx.beginPath(); });
+  // cells dividing on the beats (2.5 → 5)
+  if (t >= 2.5 && t < 5.6) { const n = t < b(5) ? 1 : t < b(6) ? 2 : t < b(7) ? 4 : 8; const pop = back(prog(t - (n === 1 ? 2.5 : b(4 + Math.log2(n))), 0, .25), 2.2);
+    const cx = X, cy = yy - yr * .5, R = lerp(46, 70, prog(t, 2.5, 5)); const a = 1 - prog(t, 5.1, 5.6);
+    if (a > 0) { P([.05, .45 * a, 0], E(cx, cy, R * 1.5, R * 1.1), false);
+      for (const [dx, dy, rr] of cellPositions(n, R)) { P([.1 * a, .8 * a, .05 * a], E(cx + dx * pop, cy + dy * pop * .75, rr * .92 * pop, rr * .8 * pop)); S([0, .6 * a, .9 * a], E(cx + dx * pop, cy + dy * pop * .75, rr * .92 * pop, rr * .8 * pop), 3); KO(E(cx + dx * pop - rr * .3, cy + dy * pop * .75 - rr * .3, rr * .18, rr * .14)); } } }
+  // vessels grow over the yolk (5 → 7.5), heart pulses on every beat
+  const vg = prog(t, 5, 7.2);
+  if (vg > 0) { const sc = yr * 1.55, cx = X, cy = yy - yr * .3, fade = 1 - .4 * prog(t, 11, 12.5);
+    for (const [x0, y0, x1, y1, t0, wd] of VES) { const f = clamp((vg * 1.25 - t0) / .2); if (f <= 0) continue; S([.3 * fade, 1 * fade, .15 * fade], POLY([[cx + x0 * sc, cy + y0 * sc * .8], [cx + lerp(x0, x1, f) * sc, cy + lerp(y0, y1, f) * sc * .8]], false), wd * 3); } }
+  if (t >= 5 && t < 10.3) { const ph = ((t - 5) / BEAT) % 1, beat = Math.exp(-ph * 9), a = 1 - prog(t, 9.6, 10.3), hr = lerp(14, 26, prog(t, 5, 6.5)) * (1 + beat * .45);
+    P([.3 * a, 1 * a, .15 * a], E(X, yy - yr * .3, hr, hr * .9)); S([0, .8 * a, 1 * a], E(X, yy - yr * .3, hr, hr * .9), 3);
+    if (beat > .4 && a > 0) for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; S([0, .9 * a, .4 * a], POLY([[X + Math.cos(an) * hr * 1.6, yy - yr * .3 + Math.sin(an) * hr * 1.6], [X + Math.cos(an) * hr * 2.4, yy - yr * .3 + Math.sin(an) * hr * 2.4]], false), 4); } }
+  // embryo (7.5 → 12.5)
+  const g = prog(t, 7.2, 12.5);
+  if (g > 0) { const S2 = lerp(120, 470, easeOut(g)); embryo(X - 10, lerp(yy - yr - S2 * .1, Y - h * .14, easeOut(g)), S2, g); }
+  ctx.restore();
+  S([0, .25, .6], inner, 2.5); S(LINE, shell, 5);
+  // shell pores
+  const r = rng(9); for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2; const px = X + (w * .485) * Math.sin(a) * (1 - .13 * Math.cos(a)), py = Y - (h * .487) * Math.cos(a); P([.2, .3, .5], E(px, py, 2.5, 1.6, a), false); }
+}
+function embryo(x, y, s, g) {
+  ctx.save(); ctx.translate(x, y); const lw = s * .012 + 2;
+  const sk = mixD([.3, .5, 0], [.35, .55, .05], g), skd = [.4, .7, .1];
+  S(LINE, () => { ctx.beginPath(); ctx.arc(0, s * .12, s * .4, -.6 * Math.PI, .55 * Math.PI); }, s * lerp(.3, .5, g) + lw * .9);
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.lineCap = 'round'; ctx.lineWidth = s * lerp(.3, .5, g); ctx.beginPath(); ctx.arc(0, s * .12, s * .4, -.6 * Math.PI, .55 * Math.PI); ctx.stroke(); ctx.restore();
+  S(sk, () => { ctx.beginPath(); ctx.arc(0, s * .12, s * .4, -.6 * Math.PI, .55 * Math.PI); }, s * lerp(.3, .5, g));
+  P(skd, E(s * .06, s * .14, s * .34, s * .38)); P(sk, E(s * .0, s * .08, s * .28, s * .3), false); S(LINE, E(s * .06, s * .14, s * .34, s * .38), lw);
+  const limb = (lx, ly, a, L, Wd) => at(lx, ly, 1, a, () => { P(skd, E(0, 0, L, Wd)); S(LINE, E(0, 0, L, Wd), lw); });
+  limb(s * .22, s * .02, -.4, s * lerp(.08, .24, g), s * lerp(.05, .1, g)); limb(s * .06, s * .48, .3, s * lerp(.07, .2, g), s * lerp(.05, .08, g));
+  if (g > .55) { const r = rng(3), k = clamp((g - .55) * 2.2); for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, rr = s * .3 * Math.sqrt(r()); S([0, .2 * k, .5 * k], POLY([[s * .06 + Math.cos(a) * rr, s * .14 + Math.sin(a) * rr], [s * .06 + Math.cos(a) * rr - s * .05, s * .14 + Math.sin(a) * rr + s * .02]], false), 2); } }
+  const hx = -s * .12, hy = -s * .38, hr = s * lerp(.34, .29, g);
+  P(sk, E(hx, hy, hr, hr)); S(LINE, E(hx, hy, hr, hr), lw);
+  if (g > .4) { const k = clamp((g - .4) * 3), bk = POLY([[hx + hr * .75, hy], [hx + hr * 1.45, hy + hr * .42], [hx + hr * .6, hy + hr * .55]]); P([k, .2 * k, 0], bk); S(mixD([0, 0, 0], LINE, k), bk, lw); if (k > .5) KO(E(hx + hr * 1.25, hy + hr * .3, hr * .06, hr * .06)); }
+  P(DARK, E(hx + hr * .15, hy - hr * .05, hr * .5, hr * .5)); KO(E(hx + hr * .32, hy - hr * .24, hr * .14, hr * .14)); KO(E(hx - hr * .02, hy + hr * .14, hr * .06, hr * .06));
+  ctx.restore();
+}
+
+// ---------- cameras per shot ----------
+function cam(t, si) {
+  const L = (t - CUT[si]) / (CUT[si + 1] - CUT[si]);
+  switch (SHOT_NAMES[si]) {
+    case 'title': { const dive = easeIn(prog(t, 1.85, 2.5)); return { world: 'out', cx: lerp(0, 0, dive), cy: lerp(-170, -122, dive), k: lerp(1.85, 2.0, L) * Math.pow(9, dive) }; }
+    case 'cells': return { world: 'in', cx: 540, cy: 1080, k: lerp(1.0, 1.03, L) };
+    case 'heart': return { world: 'in', cx: 540, cy: 1060, k: lerp(1.03, 1.1, L) };
+    case 'embryo': return { world: 'in', cx: 540, cy: 1040, k: 1.0 };
+    case 'embryoClose': return { world: 'in', cx: 530, cy: 900, k: lerp(1.5, 1.38, L) };
+    case 'egg': return { world: 'out', cx: 0, cy: -110, k: lerp(3.2, 3.35, L) };
+    case 'hatch': return { world: 'out', cx: 40, cy: -140, k: lerp(4.4, 4.2, L) };
+    case 'grow': return { world: 'out', cx: lerp(40, 60, L), cy: lerp(-130, -120, L), k: lerp(3.1, 2.5, ease(L)) };
+    case 'practice': return { world: 'out', cx: 30, cy: -110, k: 2.4 };
+    case 'flight': { const k = ease(prog(t, 25, 27.5)); return { world: 'out', cx: lerp(30, 180, k), cy: lerp(-110, -620, k), k: lerp(2.4, 1.05, k) }; }
+  }
+}
+
+// ---------- typography (screen space) ----------
+let LAYOUT = [];
+function claim(id, kind, x, y, w, h) { if (K === 0) LAYOUT.push({ id, kind, x, y, w, h }); }
+function header(t) {
+  let cur = null; for (const d of DAYS) if (t >= d[0]) cur = d; if (!cur || t > 27.3) return;
+  const a = 1 - prog(t, 27.0, 27.3); if (a <= 0) return;
+  const pop = back(prog(t, cur[0], cur[0] + .3), 2.4), n = cur[2];
+  const word = n === 1 ? 'يوم' : n === 2 ? 'يومان' : n <= 10 ? 'أيام' : 'يومًا';
+  const lab = cur[1] === 'egg' ? 'عمر البيضة' : 'عمر الفرخ';
+  // header band: a solid teal tape with a paper label + the big pink numeral
+  P([0, 0, .9 * a], POLY([[0, 70], [W, 52], [W, 300], [0, 318]]), true);
+  T([0, 0, 0], lab, 790, 140, 58, 700, true); T([0, 0, 0], word, 790, 230, 70, 900, true);
+  at(330, 190, lerp(.7, 1, pop), 0, () => { T([.15 * a, 1 * a, 0], n === 1 && cur[1] === 'egg' ? '١' : AR(n), 0, 8, 250, 900, true); });
+  claim('header', 'text', 0, 52, W, 266);
+}
+function caption(t) {
+  for (const [a0, a1, txt] of CAPS) { if (t < a0 || t > a1) continue; const k = back(prog(t, a0 + .05, a0 + .4), 1.6), out = 1 - prog(t, a1 - .2, a1); if (out <= 0) continue;
+    ctx.save(); ctx.font = FONT(700, 56); const tw = ctx.measureText(txt).width; ctx.restore();
+    const y = 1760, bw = tw + 96, bh = 126;
+    at(W / 2, y, lerp(.8, 1, k), 0, () => { P([.95 * out, .1 * out, 0], POLY([[-bw / 2, -bh / 2 + 6], [bw / 2, -bh / 2], [bw / 2 - 8, bh / 2], [-bw / 2 + 6, bh / 2 - 4]])); T([0, .85 * out, 1 * out], txt, 0, 4, 56, 700, true); });
+    claim('caption', 'text', W / 2 - bw / 2, y - bh / 2, bw, bh); }
+}
+function titles(t) {
+  if (t < 2.4) { const a = 1 - prog(t, 1.8, 2.2), k1 = back(prog(t, .1, .55), 1.8), k2 = back(prog(t, .45, .85), 1.8);
+    at(W / 2, 330, k1, -.03, () => T([.0, a, a], 'من بيضة', 0, 0, 190, 900, true));
+    at(W / 2, 540, k2, -.03, () => T([a, .25 * a, 0], 'إلى طائر', 0, 0, 190, 900, true));
+    claim('title', 'text', 120, 210, 840, 450); }
+  if (t > 27.3) { const k1 = back(prog(t, 27.5, 27.9), 1.8), k2 = back(prog(t, 27.85, 28.25), 1.8);
+    at(W / 2, 1380, k1, -.03, () => T([0, 1, 1], 'من بيضة إلى طائر', 0, 0, 112, 900, true));
+    at(W / 2, 1580, k2, 0, () => { P([1, .1, 0], POLY([[-330, -62], [330, -70], [322, 60], [-326, 66]])); T([0, .85, 1], 'في نحو شهرٍ واحد', 0, 2, 64, 700, true); });
+    claim('end', 'text', 80, 1290, 920, 360); }
+}
+
+// ---------- compose ----------
+function drawInk(t) {
+  const si = shotAt(t), c = cam(t, si);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (c.world === 'out') { sky(t); ctx.save(); ctx.translate(W / 2, 960); ctx.scale(c.k, c.k); ctx.translate(-c.cx, -c.cy); outer(t); ctx.restore(); }
+  else { // inside the egg: a paper plate with a soft teal print of the shell membrane
+    ctx.save(); ctx.translate(W / 2, 1060); ctx.scale(c.k, c.k); ctx.translate(-c.cx, -c.cy); inside(t); ctx.restore(); }
+  header(t); caption(t); titles(t);
+}
+const GRAIN = [0, 1].map(s => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = rng(31 + s);
+  for (let i = 0; i < W * H / 40; i++) { x.fillStyle = `rgba(0,0,0,${r() * .5})`; x.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); } return c; });
+const PAPERC = (() => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = rng(7); x.fillStyle = PAPER; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 120000; i++) { x.fillStyle = r() < .5 ? 'rgba(110,90,60,.06)' : 'rgba(255,255,255,.1)'; x.fillRect(r() * W, r() * H, 1 + r() * 1.5, 1 + r() * 1.5); }
+  x.strokeStyle = 'rgba(120,95,70,.07)'; for (let i = 0; i < 500; i++) { const px = r() * W, py = r() * H, a = r() * 6.28, l = 6 + r() * 20; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+  return c; })();
+
+function draw(frame) {
+  const t = frame / FPS; BOIL = Math.floor(frame / 4); LAYOUT = [];
+  if (!PATS) PATS = PAT.map((lv, k) => lv.map(c => { const p = main.createPattern(c, 'repeat'); return p; }));
+  for (K = 0; K < 3; K++) {
+    ctx = LAY[K].getContext('2d'); ctx.save(); drawInk(t); ctx.restore();
+    // tint the mask with the ink, then eat it with grain
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = INKS[K].col; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = .55; ctx.drawImage(GRAIN[(BOIL + K) % 2], 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx = main; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(PAPERC, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  for (let k = 0; k < 3; k++) { const j = (hash2(BOIL, k) - .5) * 1.6; ctx.drawImage(LAY[k], INKS[k].off[0] + j, INKS[k].off[1] - j); }
+  ctx.globalCompositeOperation = 'source-over';
+  const f = Math.max(1 - prog(t, 0, .3), prog(t, 29.5, 30)); if (f > 0) { ctx.globalAlpha = f; ctx.drawImage(PAPERC, 0, 0); ctx.globalAlpha = 1; }
+  window.LAYOUT = LAYOUT;
+}
+window.draw = draw; window.FRAMES = FRAMES; window.FPS = FPS;
+window.CUES = CUT.slice(1, -1);
+
+// ---------- the score: written for this film (96 BPM, D major, marimba + reed pad + shaker) ----------
+window.SCORE = ac => {
+  const out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination);
+  const verbIn = ac.createGain(), dl = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+  dl.delayTime.value = BEAT * .75; fb.gain.value = .28; lp.type = 'lowpass'; lp.frequency.value = 2400; verbIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(out); verbIn.gain.value = .35;
+  const NB = (() => { const n = ac.sampleRate, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0), r = rng(77); for (let i = 0; i < n; i++) d[i] = r() * 2 - 1; return buf; })();
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const busy = (t0, t1) => t0 >= 24.375 && t0 < 25;                                    // the break before the take-off
+  function mar(t, m, v = .3, dec = .9) { if (busy(t)) return; const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o2.type = 'sine'; o.frequency.value = hz(m); o2.frequency.value = hz(m) * 3.98;
+    const g2 = ac.createGain(); g2.gain.setValueAtTime(v * .25, t); g2.gain.exponentialRampToValueAtTime(.0001, t + .12); o2.connect(g2); g2.connect(g);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + dec); o.connect(g); g.connect(out); g.connect(verbIn); o.start(t); o2.start(t); o.stop(t + dec + .1); o2.stop(t + .2); }
+  function pad(t, ms, dur, v = .07) { for (const m of ms) for (const det of [-6, 6]) { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det; f.type = 'lowpass'; f.frequency.value = 900;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v / ms.length, t + .35); g.gain.setValueAtTime(v / ms.length, t + dur - .3); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); } }
+  function noise(t, dur, fq, v, q = 1, type = 'bandpass') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = NB; f.type = type; f.frequency.value = fq; f.Q.value = q;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t, (t * 7.3) % .8); s.stop(t + dur + .02); }
+  function thump(t, v = .5, f0 = 110) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(42, t + .18); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(out); o.start(t); o.stop(t + .32); }
+  function sweep(t, f0, f1, dur, v, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .02); }
+  // harmony: one chord per bar; each scene walks to A (dominant) and cuts land on D (tonic) or its relative
+  const D = [50, 57, 62, 66], G = [55, 62, 67, 71], A = [57, 64, 69, 73], Bm = [59, 66, 71, 74], Em = [52, 59, 64, 67], F6 = [54, 61, 66, 69];
+  const PROG = [D, A, D, A, Bm, Em, A, Bm, G, A, D, D];   // bars 0..11 (cuts at bars 1,2,3,4,5,6,7,9,10)
+  const ARP = [0, 2, 1, 3, 2, 1, 3, 2];
+  for (let bar = 0; bar < 12; bar++) { const t0 = bar * BAR, ch = PROG[bar];
+    pad(t0, ch.map(m => m - 12), BAR + (bar === 11 ? 0 : .2), bar === 9 ? .045 : .07);
+    for (let i = 0; i < 8; i++) { const t = t0 + i * BEAT / 2; if (bar === 11 && i > 3) break; mar(t, ch[ARP[i]] + 12, i % 2 ? .16 : .26, .8); }
+    if (bar >= 1) for (let i = 0; i < 8; i++) { const t = t0 + i * BEAT / 2; if (busy(t)) continue; noise(t, .06, 7000, i % 2 ? .05 : .025, 1.5, 'highpass'); }   // shaker
+    if (bar >= 4 && bar < 11) for (let i = 0; i < 4; i += 2) { const t = t0 + i * BEAT; if (busy(t) || (t > 14.9 && t < 15.1)) continue; thump(t, .28, 95); }   // soft kick on 1 and 3
+    mar(t0, ch[0] - 12, .22, 1.6);   // bass note on every downbeat (the cut's anchor)
+  }
+  // sound effects from EVENTS
+  for (const [t, kind, arg] of EVENTS) {
+    if (kind === 'bloop') sweep(t, 300 + arg * 80, 900 + arg * 120, .22, .28);
+    if (kind === 'heart') { const v = t < 5.2 ? .22 : t < 6 ? .32 : .42; thump(t, v, 80); thump(t + .16, v * .65, 70); }
+    if (kind === 'tap') noise(t, .05, 2500, .35, 3);
+    if (kind === 'crack') { noise(t, .09, 3200, .55, .8); noise(t + .03, .06, 1500, .35, 1); }
+    if (kind === 'split') { noise(t + .04, .22, 2000, .26, .6); mar(t + .04, 81, .14, 1.4); }
+    if (kind === 'chirp') { sweep(t, 3200, 4400, .07, .1, 'triangle'); sweep(t + .09, 3400, 4600, .07, .09, 'triangle'); }
+    if (kind === 'wings') for (let i = 0; i < 4; i++) noise(t + i * .07, .06, 900, .2, .7);
+    if (kind === 'whoosh') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = NB; f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(3000, t + .7);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.4, t + .15); g.gain.exponentialRampToValueAtTime(.0001, t + .9); s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + 1); }
+    if (kind === 'chime') for (const [i, m] of [[0, 74], [1, 78], [2, 81], [3, 86]]) mar(t + i * .12, m, .2, 2.2);
+  }
+  out.gain.setValueAtTime(.8, 28.6); out.gain.linearRampToValueAtTime(0, 30);
+};
+
+if (!new URLSearchParams(location.search).has('render')) {
+  let start = performance.now();
+  const loop = () => { draw(Math.floor((performance.now() - start) / 1000 * FPS) % FRAMES); requestAnimationFrame(loop); };
+  loop();
+  addEventListener('click', () => { const ac = new AudioContext(); window.SCORE(ac); start = performance.now() + 50; }, { once: true });
+}
+</script>
+</body>
+</html>

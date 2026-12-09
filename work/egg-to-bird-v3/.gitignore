@@ -1,0 +1,5 @@
+*.mp4
+*.wav
+shot-*.jpg
+st.jpg
+node_modules/
