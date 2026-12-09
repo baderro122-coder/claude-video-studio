@@ -15,4 +15,15 @@
 | disney-animation-rule-skill — مبادئ ديزني للحركة | github.com/vibe-motion/skills |
 | remotion-best-practices — المونتاج بالكود | github.com/remotion-dev/skills |
 
+### مهارات إضافية من GitHub
+| المهارة | المصدر | الترخيص |
+|---|---|---|
+| drawing-styles — 83 أسلوب رسم بالكود مع GIF للرسم | github.com/cloveric/claude-drawing-skill | MIT |
+| pixel2motion — رسم خطي يُرسم ثم يتحرك | github.com/vibe-motion/skills | — |
+| image-to-svg — تحويل صورة إلى رسم متجهي | github.com/oaustegard/claude-skills | MIT |
+| 13 مهارة موشن جرافيك (motion-effects, title-sequence-3d, animated-chart, vox-explainer…) | github.com/charlie947/motion-graphics-skills | MIT |
+
+### مهاراتك من حسابك
+36 مهارة في الرسم والتحريك والمونتاج والمحتوى العربي، منسوخة من حسابك لتعمل في جلسات Claude Code.
+
 موسيقاك ضعها في `assets/music/`.

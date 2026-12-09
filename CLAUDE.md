@@ -4,13 +4,44 @@
 تكلّم مع المستخدم بالعربية دائمًا.
 
 ## المهارات المثبتة ومتى تستخدم كل واحدة
+اقرأ وصف المهارة واستخدمها متى ما احتاجها الطلب. يجوز أكثر من مهارة في العمل الواحد.
+
 | الطلب | المهارة |
 |---|---|
+| **التخطيط والكتابة** | |
+| أي مهمة متعددة الخطوات | `step-by-step-execution` |
+| سيناريو، تعليق صوتي، نص مقنع، عناوين وHooks | `pro-content-writer`, `motion-brief-writer`, `motion-prompt-writer` |
+| ستوري بورد، سكتش، تصميم شخصية، تحويل حدث إلى لقطات | `sketch-character-storyboard` |
+| قصة نبي أو سيرة أو قصة إسلامية بالفيديو | `islamic-story-video` |
+| **الرسم** | |
 | مشهد واقعي / طبيعة / لوحة زيتية / لوحة تُرسم أمام المشاهد / لوحة حية | `painterly-video` |
-| شخصية، أيقونة، شعار، رسم متجهي مفصّل بإضاءة وظلال | `svg-creator` |
+| مشهد بأسلوب فني محدد (83 أسلوبًا: مائي، حبر صيني، أنمي، قصاصات، طباعة…) مع GIF للرسم | `drawing-styles` |
+| شخصية، أيقونة، شعار، رسم متجهي مفصّل بإضاءة وظلال | `svg-creator` + `pro-vector-illustration` + `fine-detail-rendering` |
+| عشب، شعر، فرو، نجوم، زخارف (آلاف العناصر الصغيرة) | `procedural-detail-generation` |
+| تحويل صورة إلى رسم متجهي دقيق | `image-to-svg` |
+| رسم خطي (Line-art) يُرسم ثم يتحرك | `line-art-animation`, `pixel2motion` |
+| الألوان من المحتوى أو من صورة مرجعية | `content-color-harmony`, `reference-palette-extraction` |
+| خط عربي في التصميم | `arabic-typography-pairing` |
+| صورة أو منشور أو إنفوجرافيك | `content-image-design`, `infographic-design` |
+| أوامر توليد صور بالذكاء الاصطناعي | `ai-image-art-direction` |
+| **تحريك الشخصيات** | |
+| هيكل الشخصية والمفاصل ومكتبة الوضعيات | `character-rigging`, `pose-library-design` |
+| تحريك شخصية SVG | `svg-character-animation`, `canvas-procedural-animation` |
+| جاذبية الشخصية وتعابيرها | `character-appeal` |
+| **مبادئ الحركة** (راجع أي حركة بها قبل التسليم) | `disney-animation-rule-skill`, `pro-animation-principles`, `timing-mastery`, `anticipation-mastery`, `squash-stretch-mastery`, `arc-mastery`, `follow-through-overlapping`, `rhythm-pacing`, `animator-traditional` |
+| فحص جودة التحريك بالإطارات | `character-animation-qa` |
 | تحريك عناصر SVG (رسم الخط، تحوّل الأشكال، مسارات حركة) | `svg-animations` |
-| أي حركة على الإطلاق — راجعها بمبادئ ديزني قبل التسليم | `disney-animation-rule-skill` |
-| المونتاج، تركيب المشاهد، النصوص، الترجمة، الصوت، التصدير | `remotion-best-practices` + ffmpeg |
+| **الموشن جرافيك** | |
+| تأثيرات موشن، عناوين ثلاثية الأبعاد، رسوم بيانية متحركة، شرح بأسلوب Vox، فيديو إطلاق، إبراز إنجاز، غلاف متكرر | `motion-effects`, `title-sequence-3d`, `animated-chart`, `vox-explainer`, `launch-video`, `milestone-reveal`, `loop-cover`, `newsletter-promo` |
+| هوية العلامة قبل الموشن | `brand-intake` |
+| تقليد حركة من فيديو مرجعي | `reference-to-motion` |
+| شرح رياضي/علمي متحرك | `manimce-best-practices` |
+| **المونتاج والإخراج** | |
+| لغة السينما والسرد البصري | `filmmaker`, `video-motion-graphics` |
+| قواعد الانتقالات وتنفيذها | `shot-transitions-grammar`, `transition-execution` |
+| المونتاج بالكود والنصوص والترجمة | `remotion-best-practices`, `remotion-motion-graphics` |
+| قص، دمج، صوت، ضغط، تحويل | `ffmpeg`, `video-edit` |
+| تصدير الريلز بمقاسات المنصات | `reel-export` |
 
 ## خط الإنتاج لكل فيديو (لا تتخطَّ خطوة)
 1. **البريف:** إن لم يحدد المستخدم شيئًا استخدم الافتراضي وصرّح به في سطر واحد:
