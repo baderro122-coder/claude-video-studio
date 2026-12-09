@@ -13,3 +13,4 @@ work/*/*.mp4
 work/*/*.wav
 work/*/*.log
 work/*/*sheet*.png
+work/*/vo/
