@@ -106,7 +106,15 @@ description: Decides which installed drawing, painting, design, animation or vid
 - فحص التحريك قبل التسليم: `character-animation-qa`.
 - لا تحمّل كل مهارات المبادئ دفعة واحدة؛ واحدة عامة + واحدة للمشكلة.
 
+### مساندة الترتيب والألوان (لأي صورة أو مشهد)
+- ترتيب المشهد ونقطة التركيز والطبقات: `shot-composition`.
+- اختيار الألوان وتناغمها وتباينها: `color-expert` (أو `content-color-harmony` السريعة).
+- ألوان الفيديو والتصحيح اللوني: `color-motion`.
+- الإخراج العام والإيقاع: `motion-art-direction`.
+- ترتيب مراحل الرسم من أول خط لآخر لمسة: `drawing` (للصورة) أو `whiteboard-animation` (لفيديو يظهر الرسم خطًا خطًا).
+
 ### مساندة المونتاج والتسليم (آخر مرحلة)
+- القص على الإيقاع وخطة اللقطات: `beat-sync-editing`.
 - قص، دمج، صوت، ضغط: `ffmpeg` أو `video-edit`.
 - مونتاج بالكود والنصوص والترجمة: `remotion-best-practices`.
 - الانتقالات: `shot-transitions-grammar` (متى) + `transition-execution` (كيف).

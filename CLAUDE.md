@@ -76,6 +76,12 @@
 | تقليد حركة من فيديو مرجعي | `reference-to-motion` |
 | شرح رياضي/علمي متحرك | `manimce-best-practices` |
 | **المونتاج والإخراج** | |
+| ترتيب المشهد وتكوينه: شبكة، نقطة تركيز، مساحات آمنة، طبقات أمامية/خلفية، حركة كاميرا | `shot-composition` |
+| اختيار الألوان: نظرية، تناغم، OKLCH، تباين، خلط أصباغ، تسمية ألوان | `color-expert` |
+| ألوان الفيديو: تدرجات، انتقال لون، تصحيح لوني للمزاج | `color-motion` |
+| الإخراج الفني: لغة الحركة، النبرة، الإيقاع، ماذا يُحرَّك وماذا لا | `motion-art-direction` |
+| المونتاج على الإيقاع: قص على الموسيقى، J/L cut، تسريع وتبطيء، خطة اللقطات | `beat-sync-editing` |
+| رسم يظهر خطًا خطًا من أول نقطة لآخر نقطة (يد ترسم على سبورة) | `whiteboard-animation` |
 | لغة السينما والسرد البصري | `filmmaker`, `video-motion-graphics` |
 | قواعد الانتقالات وتنفيذها | `shot-transitions-grammar`, `transition-execution` |
 | المونتاج بالكود والنصوص والترجمة | `remotion-best-practices`, `remotion-motion-graphics` |
