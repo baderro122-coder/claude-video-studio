@@ -4,3 +4,10 @@ work/**/frames/
 *.tmp
 .DS_Store
 svg_preview.png
+work/*/stills/
+work/*/frames/
+work/*/*.mp4
+work/*/*.wav
+work/*/*.png
+work/*/render.log
+node_modules/
