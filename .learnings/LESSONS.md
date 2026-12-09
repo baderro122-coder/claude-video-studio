@@ -10,3 +10,5 @@
 - [2026-12-09] لا يوجد خط عربي في الحاوية ← fc-list فارغ من العربية ← حمّل Cairo من raw.githubusercontent.com/google/fonts/main/ofl/cairo/ إلى ~/.fonts (رابط github.com/raw يُرفض).
 - [2026-12-09] import 'playwright' فشل في .mjs ← ESM لا يقرأ NODE_PATH ← استخدم .cjs مع require.
 - [2026-12-09] فيديو شرح علمي بالكود نجح بسرعة ← Canvas في HTML بدالة render(T) + Playwright screenshot jpeg → ffmpeg image2pipe (~12 إطار/ث) + موسيقى numpy ← نمط افتراضي للشورتس التوضيحية.
+- [2026-12-09] المستخدم لا يريد موسيقى ولا تعليقًا صوتيًا، ويريد مؤثرات صوتية مطابقة للمشاهد ← تفضيل ثابت ← الافتراضي: مؤثرات مولّدة بـnumpy/scipy مزامنة لأحداث الإطارات، بلا موسيقى.
+- [2026-12-09] رصيد ElevenLabs نفد ووكيل الشبكة يمنع edge-tts وhuggingface ← ← قبل أي توليد صوت مدفوع احسب الكلفة بـestimate_only وتحقق من الرصيد.

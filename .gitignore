@@ -15,3 +15,6 @@ work/*/*.log
 work/*/*sheet*.png
 work/*/vo/
 work/*/*_wave.png
+work/*/s1/
+work/*/s2/
+work/*/*.json
