@@ -77,6 +77,9 @@ description: Decides which installed drawing, painting, design, animation or vid
 | خط يُرسم ثم يتحرك / شعار يتحرك | `line-art-animation` / `pixel2motion` |
 | كرتون شخصيات في عالم 3D ملون | `cartoon-3d-short` (فقط إن طلب كرتونًا صراحةً) |
 | تقليد حركة من فيديو مرجعي | `reference-to-motion` |
+| فيديو HTML حتمي بقوالب جاهزة (عناوين، كابشن، رسوم بيانية) | `hyperframes` |
+| شرح برمجي متزامن مع تعليق صوتي | `motion-canvas` |
+| فيديو من تسجيل كلام: قص الصمت ثم كابشن بتوقيت الكلمة | `auto-editor` ثم `whisper` ثم `hyperframes` أو `remotion-best-practices` |
 
 ## المهارات المساندة (أضفها حسب الموضوع)
 

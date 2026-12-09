@@ -79,6 +79,14 @@
 | هوية العلامة قبل الموشن | `brand-intake` |
 | تقليد حركة من فيديو مرجعي | `reference-to-motion` |
 | شرح رياضي/علمي متحرك | `manimce-best-practices` |
+| **الأدوات الـ12 لصانع المحتوى** (ثبّتها أول الجلسة: `sh tools/setup-video-tools.sh`، وأضف `whisperx` أو `manim` عند الحاجة) | |
+| فيديو من HTML يُرسم إطارًا إطارًا (إطلاق، شرح، ترجمة، عناوين) مع 450 قالبًا جاهزًا | `hyperframes`, `hyperframes-cli`, `hyperframes-registry` |
+| رسوم شرح برمجية متزامنة مع الصوت (TypeScript) | `motion-canvas` |
+| تحريك النصوص والأرقام والأشكال، تسلسل زمني، رسم مسارات SVG، تقسيم النص | `gsap-core`, `gsap-timeline`, `gsap-plugins`, `gsap-utils`, `gsap-performance` (و`gsap-react` مع Remotion) |
+| حركات صغيرة سريعة (أزرار، أيقونات، انفجارات، تتابع) | `animejs` (وmo.js مثبتة كمكتبة لانفجارات الأشكال) |
+| رسم بخط اليد ومخططات متحركة على ورق (Rough.js) | `animated-sketch-diagram` |
+| تفريغ الصوت بتوقيت كل كلمة للكابشن (Whisper/WhisperX) | `whisper` |
+| قص الصمت تلقائيًا، قص بالكلام، انتقالات، تصدير | `auto-editor`, `auto-editor-transcribe`, `auto-editor-transitions`, `auto-editor-effects`, `auto-editor-export` |
 | **المونتاج والإخراج** | |
 | ترتيب المشهد وتكوينه: شبكة، نقطة تركيز، مساحات آمنة، طبقات أمامية/خلفية، حركة كاميرا | `shot-composition` |
 | اختيار الألوان: نظرية، تناغم، OKLCH، تباين، خلط أصباغ، تسمية ألوان | `color-expert` |
