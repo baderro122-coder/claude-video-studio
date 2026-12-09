@@ -1,6 +1,6 @@
 ---
-name: animation-direction
-description: Direct and build 3D animation in Blender with cinematographic rigor — product/hero shots, camera moves that hold the subject in frame, lens and forced-perspective math, F-curve timing, and the 12 principles applied to hard-surface objects. Use when animating a product, a camera move, a turntable, a reveal, a dolly zoom, a drop or an exploded view; when choosing focal length, framing or shot duration; when animation looks floaty, weightless or mechanical; or when writing bpy keyframe/camera-rig code. Triggers: "animate this", "product animation", "hero shot", "camera move", "turntable", "dolly zoom", "forced perspective", "keyframe", "F-curve", "easing", "make it feel heavy", "animacija", "kamera", "kadar".
+name: "animation-direction"
+description: "Direct and build 3D animation in Blender with cinematographic rigor — product/hero shots, camera moves that hold the subject in frame, lens and forced-perspective math, F-curve timing, and the 12 principles applied to hard-surface objects. Use when animating a product, a camera move, a turntable, a reveal, a dolly zoom, a drop or an exploded view; when choosing focal length, framing or shot duration; when animation looks floaty, weightless or mechanical; or when writing bpy keyframe/camera-rig code. Triggers: \"animate this\", \"product animation\", \"hero shot\", \"camera move\", \"turntable\", \"dolly zoom\", \"forced perspective\", \"keyframe\", \"F-curve\", \"easing\", \"make it feel heavy\", \"animacija\", \"kamera\", \"kadar\"."
 ---
 
 # Animation Direction
