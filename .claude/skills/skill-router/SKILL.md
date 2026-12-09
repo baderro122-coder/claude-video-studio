@@ -118,6 +118,9 @@ description: Decides which installed drawing, painting, design, animation or vid
 - الإخراج العام والإيقاع: `motion-art-direction`.
 - ترتيب مراحل الرسم من أول خط لآخر لمسة: `drawing` (للصورة) أو `whiteboard-animation` (لفيديو يظهر الرسم خطًا خطًا).
 
+### مساندة الحركة والانتقالات (لكل فيديو)
+- قواعد الحرفة المقاسة: `motion-craft-lessons` (دائمًا مع أي فيديو).
+
 ### مساندة المونتاج والتسليم (آخر مرحلة)
 - القص على الإيقاع وخطة اللقطات: `beat-sync-editing`.
 - قص، دمج، صوت، ضغط: `ffmpeg` أو `video-edit`.
