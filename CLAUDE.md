@@ -26,6 +26,8 @@
 | الألوان من المحتوى أو من صورة مرجعية | `content-color-harmony`, `reference-palette-extraction` |
 | خط عربي في التصميم | `arabic-typography-pairing` |
 | صورة أو منشور أو إنفوجرافيك | `content-image-design`, `infographic-design` |
+| إعلانات ومنشورات تجارية (تخفيضات، عقار، مطاعم، خدمات) بتصميم يبدو من مصمم حقيقي | `poster-design` |
+| حملة منشورات كاملة لعلامة تجارية (تقويم محتوى، إطلاق، عد تنازلي) مع تصدير PNG | `social-post-designer` |
 | أوامر توليد صور بالذكاء الاصطناعي | `ai-image-art-direction` |
 | **تحريك الشخصيات** | |
 | هيكل الشخصية والمفاصل ومكتبة الوضعيات | `character-rigging`, `pose-library-design` |
