@@ -35,6 +35,10 @@
 | سماء الليل والنجوم والمجرات والظواهر السماوية | `procedural-starfield` |
 | منظر طبيعي كامل (جبال، بحيرات، غابات، بحر، سماء) في ملف HTML واحد يرسم نفسه | `procedural-canvas` |
 | لوحة من الخيال تُرسم بضربات فرشاة حقيقية مع خلط ألوان واقعي | `procedural-painting` |
+| حرّ الصيف وسراب الصحراء ووهج الهواء الساخن (بأسلوب البكسل المضاء) | `pixelcore` |
+| الصحراء والكثبان والواحات بأسلوب كتاب منبثق من الورق المقصوص | `papercraft` |
+| فن توليدي بـ p5.js مع تصدير صورة/GIF/MP4 | `p5js`, `generative-code-art` |
+| ملصق أو لوحة فنية بفلسفة تصميم (نسخة من canvas-design) | `art-poster-canvas` |
 | الطقس والمناخ: مطر، ثلج، ضباب، غيوم، فصول السنة، خلفيات جوية | `threejs-weather`, `render-depth-snow`, `atmosphere-background`, `3d-four-seasons`, `ride-particles-and-clouds` |
 | شخصية، أيقونة، شعار، رسم متجهي مفصّل بإضاءة وظلال | `svg-creator` + `pro-vector-illustration` + `fine-detail-rendering` |
 | عشب، شعر، فرو، نجوم، زخارف (آلاف العناصر الصغيرة) | `procedural-detail-generation` |
