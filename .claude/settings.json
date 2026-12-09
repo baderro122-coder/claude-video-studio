@@ -19,5 +19,8 @@
       "Bash(rm -rf /*)",
       "Bash(sudo *)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "remotion"
+  ]
 }

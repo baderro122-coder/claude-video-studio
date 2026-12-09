@@ -140,6 +140,7 @@
 - **lemo-opuscar يحتاج ffmpeg 7+** والجلسة السحابية فيها 6.1. قبل أول فيلم:
   `pip install --break-system-packages imageio-ffmpeg && mkdir -p ~/bin && ln -sf "$(python3 -c 'import imageio_ffmpeg,os,glob;print(glob.glob(os.path.dirname(imageio_ffmpeg.__file__)+"/binaries/ffmpeg-linux*")[0])')" ~/bin/ffmpeg && export PATH=~/bin:$PATH`
   ثم تحقق: `ffmpeg -version` يجب أن يبدأ بـ 7.
+- **Remotion MCP الرسمي** مضاف في `.mcp.json` (`https://remotion.dev/mcp`): استخدمه لقراءة مهارات Remotion الرسمية المحدّثة قبل أي عمل بـ Remotion. إن رفضه الوكيل الشبكي (403)، فالنطاق `remotion.dev` غير مسموح في إعدادات الشبكة: أخبر المستخدم بسطر واحد وأكمل بمهارة `remotion-best-practices` المحلية.
 - مسار السكربت في svg-creator: `python3 .claude/skills/svg-creator/scripts/svg_loop.py`.
 - **التسليم:** المستخدم على جواله ولا يرى ملفات الجلسة. بعد الفحص:
   1. ضع الفيديو النهائي (MP4 مضغوط ≤ 25 ميغابايت، H.264، `-preset veryfast -crf 23`) ولقطة غلاف PNG في `outputs/<التاريخ>-<اسم>/`.
