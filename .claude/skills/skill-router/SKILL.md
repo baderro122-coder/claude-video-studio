@@ -66,6 +66,7 @@ description: Decides which installed drawing, painting, design, animation or vid
 | شرح/تثقيف مرسوم بالكامل مع موسيقى وتعليق (الافتراضي للمستخدم) | `anidoodle` أو `animation-studio` |
 | فيلم قصير بأسلوب معيّن (ورق، حبر، ريزو، كراسة) بقصة وستوري بورد | `animate` |
 | رسم يدوي مفصل جدًا (ورق محبب، تظليل، حشرات، مقاطع عرضية) | `claude-animation` |
+| رسم يُبنى بالترتيب ثم يتحرك بسلاسة بتفاصيل دقيقة (عش طير، طير، نبتة، حشرة) | `claude-animation` قائدة + `javascript-animation` + `animation-principles` + `soundtrack` |
 | قصة إسلامية أو سيرة | `islamic-story-video` (+القائدة المرئية من هذا الجدول) |
 | شرح بأسلوب Vox / رسوم بيانية متحركة | `vox-explainer` / `animated-chart` |
 | شرح رياضي أو علمي بالمعادلات | `manimce-best-practices` |

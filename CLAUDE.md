@@ -69,6 +69,9 @@
 | جاذبية الشخصية وتعابيرها | `character-appeal` |
 | **مبادئ الحركة** (راجع أي حركة بها قبل التسليم) | `disney-animation-rule-skill`, `pro-animation-principles`, `timing-mastery`, `anticipation-mastery`, `squash-stretch-mastery`, `arc-mastery`, `follow-through-overlapping`, `rhythm-pacing`, `animator-traditional` |
 | فحص جودة التحريك بالإطارات | `character-animation-qa` |
+| تحريك سلس داخل الفيديو مرسوم إطارًا إطارًا بالكود (شرح، فيلم قصير، رسم يدوي) مع فحص لوحة اللقطات | `javascript-animation` |
+| التوقيت والتسهيل والمبادئ الـ12 لحركة طبيعية غير آلية | `animation-principles` |
+| موسيقى مولّدة بالكود متزامنة مع القطع | `soundtrack` |
 | تحريك عناصر SVG (رسم الخط، تحوّل الأشكال، مسارات حركة) | `svg-animations` |
 | **الموشن جرافيك** | |
 | تأثيرات موشن، عناوين ثلاثية الأبعاد، رسوم بيانية متحركة، شرح بأسلوب Vox، فيديو إطلاق، إبراز إنجاز، غلاف متكرر | `motion-effects`, `title-sequence-3d`, `animated-chart`, `vox-explainer`, `launch-video`, `milestone-reveal`, `loop-cover`, `newsletter-promo` |
