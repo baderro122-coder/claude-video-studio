@@ -141,6 +141,15 @@
   `pip install --break-system-packages imageio-ffmpeg && mkdir -p ~/bin && ln -sf "$(python3 -c 'import imageio_ffmpeg,os,glob;print(glob.glob(os.path.dirname(imageio_ffmpeg.__file__)+"/binaries/ffmpeg-linux*")[0])')" ~/bin/ffmpeg && export PATH=~/bin:$PATH`
   ثم تحقق: `ffmpeg -version` يجب أن يبدأ بـ 7.
 - **Remotion MCP الرسمي** مضاف في `.mcp.json` (`https://remotion.dev/mcp`): استخدمه لقراءة مهارات Remotion الرسمية المحدّثة قبل أي عمل بـ Remotion. إن رفضه الوكيل الشبكي (403)، فالنطاق `remotion.dev` غير مسموح في إعدادات الشبكة: أخبر المستخدم بسطر واحد وأكمل بمهارة `remotion-best-practices` المحلية.
+- **Remotion في الجلسة السحابية (مجرّب ومثبت 2026-12-09):**
+  1. ابدأ من القالب المجرّب `templates/remotion-arabic/` (انسخه إلى `work/<اسم>/` ثم `npm i`)، أو `npx create-video@latest --yes --blank --no-tailwind <اسم>` داخل `work/`.
+  2. **المتصفح:** تنزيل متصفح Remotion من remotion.media محجوب، فمرّر دائمًا:
+     `--browser-executable=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell`
+     (إن تغيّر الرقم: `find /opt/pw-browsers -name chrome-headless-shell -type f`).
+  3. **الخطوط:** Google Fonts محجوبة وقت التصدير. ثبّت الخط من npm (`npm i @fontsource/cairo`) وانسخ ملفات woff2 إلى `public/fonts/` وحمّلها بـ `@remotion/fonts` و`staticFile`.
+  4. **النص العربي:** `dir="rtl" lang="ar"` على الحاوية، وحرّك كلمة كلمة لا حرفًا حرفًا (راجع `arabic-text.md` في `remotion-markup`).
+  5. **الأوامر:** لقطة ثابتة للفحص أولًا: `npx remotion still <ID> out/still.png --frame=90 --browser-executable=...` واقرأها بعينك، ثم `npx remotion render <ID> out/video.mp4 --browser-executable=... --license-key=free-license --crf=23`.
+  6. رسالة «Failed to send usage event» عادية ولا تؤثر على الفيديو.
 - مسار السكربت في svg-creator: `python3 .claude/skills/svg-creator/scripts/svg_loop.py`.
 - **التسليم:** المستخدم على جواله ولا يرى ملفات الجلسة. بعد الفحص:
   1. ضع الفيديو النهائي (MP4 مضغوط ≤ 25 ميغابايت، H.264، `-preset veryfast -crf 23`) ولقطة غلاف PNG في `outputs/<التاريخ>-<اسم>/`.
