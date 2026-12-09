@@ -18,3 +18,4 @@ work/*/*_wave.png
 work/*/s1/
 work/*/s2/
 work/*/*.json
+work/*/data/*.geojson
