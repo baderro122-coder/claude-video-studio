@@ -26,6 +26,9 @@
 | الألوان من المحتوى أو من صورة مرجعية | `content-color-harmony`, `reference-palette-extraction` |
 | خط عربي في التصميم | `arabic-typography-pairing` |
 | صورة أو منشور أو إنفوجرافيك | `content-image-design`, `infographic-design` |
+| رسوم توضيحية رقمية للإعلانات والمنشورات والمواقع (14 أسلوبًا: مسطّح، كرتون محدد، بوب جريء، غواش محبب، إيزومتري، شعار عتيق، خط واحد، فرشاة بلونين…) | `illustration-flat`, `illustration-outlined-cartoon`, `illustration-bold-pop`, `illustration-flat-with-black`, `illustration-framed-panel`, `illustration-grainy-gouache`, `illustration-ink-sketch`, `illustration-vintage-emblem`, `illustration-halftone-line`, `illustration-one-line`, `illustration-isometric-mono`, `illustration-teal-spot`, `illustration-two-colour-brush`, `illustration-line-interior` |
+| رسم إيزومتري مفصّل لآلة أو منتج أو نظام، تفاعلي أو للطباعة | `anatomy` |
+| فيديو منتج ثلاثي الأبعاد في Blender (لقطات بطل، حركة كاميرا، توقيت) | `animation-direction` |
 | إعلانات ومنشورات تجارية (تخفيضات، عقار، مطاعم، خدمات) بتصميم يبدو من مصمم حقيقي | `poster-design` |
 | حملة منشورات كاملة لعلامة تجارية (تقويم محتوى، إطلاق، عد تنازلي) مع تصدير PNG | `social-post-designer` |
 | أوامر توليد صور بالذكاء الاصطناعي | `ai-image-art-direction` |
