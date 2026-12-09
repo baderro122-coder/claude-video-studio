@@ -45,7 +45,7 @@ const EVENTS = [
   ...[8, 9, 10, 11, 12, 13, 14, 15].map(n => [b(n), 'heart']),                                 // heartbeats
   [b(20), 'bloop', 4],
   [b(20), 'tap'], [b(21), 'tap'], [b(22), 'tap'], [b(22.5), 'crack'], [b(23), 'crack'], [b(23.5), 'crack'],   // wobble + cracks
-  [b(24), 'split'],
+  [b(24), 'split'], [b(25.5), 'tap'],
   [b(24.25), 'chirp'], [b(25), 'chirp'], [b(26), 'chirp'], [b(27), 'chirp'],
   [b(30.5), 'wings'], [b(32), 'chirp'], [b(32.3), 'chirp'], [b(33.6), 'wings'],                   // parent arrives, feeds, leaves
   [b(35), 'chirp'], [b(36), 'wings'], [b(37), 'wings'], [b(38), 'wings'],                       // flap practice
@@ -77,18 +77,20 @@ function col(d) { const key = d.map(v => (v || 0).toFixed(2)).join(); let c = CC
   c = `rgb(${o.map(Math.round).join()})`; CC.set(key, c); return c; }
 const blank = d => (d[0] || 0) <= .02 && (d[1] || 0) <= .02 && (d[2] || 0) <= .02;
 function shadow(on, big = 1) { if (on) { ctx.shadowColor = 'rgba(70,40,20,.36)'; ctx.shadowBlur = 10 * big; ctx.shadowOffsetX = 3 * big; ctx.shadowOffsetY = 6 * big; } else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = ctx.shadowOffsetY = 0; } }
+let PIECE = 0;
+function jit(amp = 1.5) { PIECE++; const m = ctx.getTransform(), sc = Math.hypot(m.a, m.b) || 1; ctx.translate((hash2(BOIL * 7 + 1, PIECE) - .5) * 2 * amp / sc, (hash2(BOIL * 7 + 2, PIECE) - .5) * 2 * amp / sc); }
 function P(d, fn, opaque = true) {
   if (!opaque && blank(d)) return;
-  ctx.save(); shadow(opaque); ctx.fillStyle = blank(d) ? WHITE : col(d); fn(); ctx.fill(); ctx.restore();
+  ctx.save(); jit(); shadow(opaque); ctx.fillStyle = blank(d) ? WHITE : col(d); fn(); ctx.fill(); ctx.restore();
 }
-function S(d, fn, w) { if (blank(d)) return; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+function S(d, fn, w) { if (blank(d)) return; ctx.save(); jit(); ctx.lineCap = ctx.lineJoin = 'round';
   if (d === LINE) { ctx.lineWidth = w * .45; ctx.globalAlpha = .5; } else { ctx.lineWidth = w; shadow(true, .3); }
   ctx.strokeStyle = col(d); fn(); ctx.stroke(); ctx.restore(); }
-function KO(fn) { ctx.save(); ctx.fillStyle = WHITE; fn(); ctx.fill(); ctx.restore(); }
+function KO(fn) { ctx.save(); jit(1); ctx.fillStyle = WHITE; fn(); ctx.fill(); ctx.restore(); }
 function T(d, txt, x, y, size, weight = 900, opaque = false, align = 'center') {
   ctx.save(); ctx.font = FONT(weight, size); ctx.direction = 'rtl'; ctx.textAlign = align; ctx.textBaseline = 'middle';
   if (!opaque && blank(d)) { ctx.restore(); return; }
-  shadow(opaque, .6); ctx.fillStyle = blank(d) ? WHITE : col(d); ctx.fillText(txt, x, y); ctx.restore();
+  jit(1); shadow(opaque, .6); ctx.fillStyle = blank(d) ? WHITE : col(d); ctx.fillText(txt, x, y); ctx.restore();
 }
 // paths
 const E = (x, y, rx, ry, r = 0) => () => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), r, 0, Math.PI * 2); };
@@ -172,11 +174,11 @@ function wing(p, far) {
   const L = s * lerp(.26, .8, m), spread = !!p.flight || (p.wing || 0) > .05;
   if (p.flight) { ctx.rotate((p.flap || 0) * (far ? .9 : 1) + (far ? .14 : 0)); ctx.scale(far ? .85 : 1.12, 1); } else ctx.rotate(lerp(.15, .12, m) + (p.wing || 0) * 1.5);
   const path = wingPath(s, L, spread);
-  P(far ? BROWN_D : mixD(SKIN_D, [.7, .5, .55], fe), path);
+  P(far ? BROWN_D : mixD(SKIN_D, [.7, .5, .55], prog(fe, .28, .9)), path);
   if (fe > .5) { ctx.save(); path(); ctx.clip(); const k = clamp((fe - .5) * 2);
     for (let i = 0; i < 6; i++) { const x = -L * (.18 + i * .15); P(mixD(SKIN_D, DARK, k), E(x, s * .02, L * .09, s * .085, .5)); S(mixD([0, 0, 0], [.6, .2, 0], k), E(x, s * .02, L * .09, s * .085, .5), s * .02); }
     P(mixD([0, 0, 0], CREAM, k), E(-L * .32, -s * .05, L * .16, s * .028, -.1)); ctx.restore(); }
-  else if (fe > .12) { const k = clamp((fe - .12) * 3); for (let i = 0; i < 7; i++) { const x = -L * (.15 + i * .12); S([0, .3 * k, .6 * k], POLY([[x, -s * .02], [x - L * .12, s * .05]], false), s * .035); } }
+  else if (fe > .08) { const k = clamp((fe - .08) * 4); for (let i = 0; i < 9; i++) { const x = -L * (.12 + i * .1); S([.05 * k, .25 * k, .6 * k], POLY([[x, -s * .03], [x - L * .17, s * .07]], false), s * .05); S([.6 * k, .45 * k, .3 * k], POLY([[x - L * .13, s * .05], [x - L * .17, s * .07]], false), s * .05); } }
   S(LINE, path, s * .028); ctx.restore();
 }
 const bodyPath = (s, m) => E(0, -s * .48, s * .5, s * lerp(.44, .33, m), lerp(0, -.18, m));
@@ -185,7 +187,7 @@ function bird(p) {
   const s = p.s, m = p.m, fe = p.fe, lw = s * .028; ctx.save();
   if (p.shadow) P([.2, .2, .3], E(s * .05, s * .02, s * .48, s * .08), false);
   const sq = p.sq || 1; ctx.scale(1 / sq, sq); ctx.rotate(p.tilt || 0);
-  const body = mixD(SKIN, BROWN, fe);
+  const body = mixD(SKIN, BROWN, prog(fe, .28, .9));
   if (m > .2) { const tl = s * .64 * prog(m, .2, 1), up = p.tailUp || 0; const tp = POLY([[-s * .36, -s * .52], [-s * .36 - tl, -s * .5 - tl * .3 + up], [-s * .3 - tl * .95, -s * .38 - tl * .12 + up], [-s * .26, -s * .36]]);
     P(mixD(SKIN_D, BROWN_D, fe), tp); S(LINE, tp, lw); }
   if (p.flight) wing(p, true);
@@ -199,7 +201,7 @@ function bird(p) {
   if (fe > .35) { const r = rng(21), k = clamp((fe - .35) * 2); for (let i = 0; i < 26; i++) { const x = (r() - .5) * s, y = -s * .48 + (r() - .5) * s * .6; S([.3 * k, .3 * k, .55 * k], POLY([[x, y], [x - s * .07, y + s * .02]], false), s * .016); } }
   if (p.wet > 0) KO(E(-s * .12, -s * .7, s * .2 * p.wet, s * .06 * p.wet, -.4));
   ctx.restore();
-  if (fe > .12 && fe < .8) { const k = clamp((fe - .12) * 3) * (1 - prog(fe, .55, .8)); for (let i = 0; i < 10; i++) { const a = -2.55 + i * .2, cx = Math.cos(a) * s * .45, cy = -s * .48 + Math.sin(a) * s * lerp(.4, .3, m), ox = Math.cos(a) * s * .1, oy = Math.sin(a) * s * .1;
+  if (fe > .08 && fe < .8) { const k = clamp((fe - .08) * 4) * (1 - prog(fe, .55, .8)); for (let i = 0; i < 16; i++) { const a = -2.85 + i * .14, cx = Math.cos(a) * s * .45, cy = -s * .48 + Math.sin(a) * s * lerp(.4, .3, m), ox = Math.cos(a) * s * .1, oy = Math.sin(a) * s * .1;
       S([.1 * k, .2 * k, .55 * k], POLY([[cx, cy], [cx + ox, cy + oy]], false), s * .03); S([.5 * k, .2 * k, 0], POLY([[cx + ox * .7, cy + oy * .7], [cx + ox * 1.1, cy + oy * 1.1]], false), s * .026); } }
   S(LINE, bp, lw);
   if (!p.flight) wing(p, false);
@@ -209,6 +211,7 @@ function bird(p) {
   if (mk > 0) { ctx.save(); hp(); ctx.clip(); P(mixD(body, GREY, mk), E(hx - hr * .05, hy - hr * .62, hr * .98, hr * .56)); P(mixD(body, CREAM, mk), E(hx + hr * .08, hy + hr * .45, hr * .78, hr * .42)); P(mixD(body, [.8, .75, .3], mk), E(hx - hr * .38, hy - hr * .05, hr * .6, hr * .22, -.2)); ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.ellipse(0, -s * .48, s * .5, s * .33, -.18, 0, 7); ctx.ellipse(hx, hy, hr, hr, 0, 0, 7); ctx.clip(); P(mixD(body, DARK, mk), E(hx + hr * .25, hy + hr * 1.05, hr * .3, hr * .5, -.5)); ctx.restore(); }
   if (fe < .4 && m < .5) for (let i = 0; i < 6; i++) { const a = -2.3 + i * .28; S([0, .25, .5], () => { ctx.beginPath(); ctx.moveTo(hx + Math.cos(a) * hr, hy + Math.sin(a) * hr); ctx.quadraticCurveTo(hx + Math.cos(a) * hr * 1.35 + s * .03, hy + Math.sin(a) * hr * 1.35 - s * .05, hx + Math.cos(a) * hr * 1.55, hy + Math.sin(a) * hr * 1.45); }, s * .014); }
+  { const k = clamp((fe - .08) * 4) * (1 - prog(fe, .5, .72)); if (k > 0) for (let i = 0; i < 7; i++) { const a = -2.5 + i * .22; S([.05 * k, .25 * k, .6 * k], POLY([[hx + Math.cos(a) * hr * .9, hy + Math.sin(a) * hr * .9], [hx + Math.cos(a) * hr * 1.25, hy + Math.sin(a) * hr * 1.25]], false), s * .04); } }
   S(LINE, hp, lw);
   // beak
   const bl = hr * lerp(.95, .85, m), bw = hr * lerp(.62, .34, m), gape = (p.gape || 0) * lerp(1, .25, m), bx = hx + hr * .82, by = hy + hr * .08, bk = prog(m, .55, 1);
@@ -228,21 +231,21 @@ function grub(s) { for (let i = 4; i >= 0; i--) { P([.9, 0, .55], E(-i * s * .07
 // chick / parent tracks over global time
 function chick(t) {
   const p = { s: 100, m: 0, fe: 0, eye: 0, gape: 0, wing: 0, wet: 0, tilt: 0, sq: 1, flight: false, hdx: 0, hdy: 0, tailUp: 0, x: 0, y: -60, shadow: 0 };
-  const em = back(prog(t, 15, 15.6), 1.4); p.s = lerp(80, 100, prog(t, 15, 17.5)); p.y = lerp(-20, -58, em); p.wet = 1 - prog(t, 16.5, 19);
-  p.hdy = lerp(.25, 0, easeOut(prog(t, 15.1, 16.4))); p.tilt = Math.sin(t * 5) * .04 * (1 - prog(t, 16, 17.5));
+  const em = back(prog(t, 15, 15.6), 1.4); p.s = lerp(80, 100, prog(t, 15, 17.5)); p.y = lerp(-20, -58, em); p.wet = 1 - prog(t, 16.5, 19); p.y += 30 * ease(prog(t, 16.3, 16.9));
+  p.hdy = lerp(.25, 0, easeOut(prog(t, 15.1, 16.4))); p.tilt = Math.sin(t * 5) * .04 * (1 - prog(t, 16, 17.5)) - .22 * Math.sin(prog(t, 15.65, 16.15) * Math.PI);
   if (t >= 15 && t < 22.5) { const ph = ((t - 15) / BEAT) % 1, beg = ph < .5 ? Math.sin(ph / .5 * Math.PI) : 0; const par = prog(t, 19.3, 19.6) * (1 - prog(t, 20.1, 20.3));
     const g = Math.max(beg * (t < 17.5 ? 1 : .55), par); p.gape = t > 20.05 && t < 20.35 ? .15 : g; p.hdy = -g * .2 + (t < 16.4 ? p.hdy : 0); p.hdx = g * .05; p.sq = 1 + g * .05; }
-  p.m = t < 17.5 ? 0 : lerp(0, 1, prog(t, 17.5, 25)); p.s = t < 17.5 ? p.s : lerp(100, 150, prog(t, 17.5, 25));
-  p.fe = t < 17.5 ? 0 : clamp(lerp(0, 1, prog(t, 18, 23.5)));
+  p.m = t < 17.5 ? 0 : Math.pow(prog(t, 17.5, 25), 1.25); p.s = t < 17.5 ? p.s : lerp(100, 150, prog(t, 17.5, 25));
+  p.fe = t < 17.5 ? 0 : Math.pow(prog(t, 18, 24.2), 1.35);
   p.eye = easeOut(prog(t, 18.6, 19.1)); if (t > 21 && t < 25) { const k = (t * .8) % 1; if (k > .93) p.eye = Math.abs(k - .965) / .035; }
   if (t >= 22.5) { p.y = -70; p.shadow = 1; }
   if (t >= 22.5 && t < 24.4) { const k = (t - 22.5) / BEAT, ph = k % 1, on = ph < .55; p.wing = on ? Math.sin(ph / .55 * Math.PI) * .95 : 0; p.y -= on ? Math.sin(ph / .55 * Math.PI) * 16 : 0; p.tailUp = on ? 8 : 0; }
   if (t >= 24.4 && t < 25) { const k = prog(t, 24.4, 25); p.sq = lerp(1, 1.22, ease(k)); p.y += k * 12; p.tilt = lerp(0, .12, k); p.tailUp = k * 12; }
   if (t >= 25) { p.flight = true; p.m = 1; p.fe = 1; p.eye = 1; p.gape = 0; p.shadow = 0;
-    const k = prog(t, 25, 27.6), u = easeIn(k) * .45 + k * .55, P0 = [0, -80], P1 = [280, -460], P2 = [60, -1000], P3 = [330, -1180], iu = 1 - u;
+    const k = prog(t, 25, 27.6), u = easeIn(k) * .45 + k * .55, P0 = [0, -80], P1 = [230, -300], P2 = [-140, -760], P3 = [330, -1180], iu = 1 - u;
     p.x = iu ** 3 * P0[0] + 3 * iu * iu * u * P1[0] + 3 * iu * u * u * P2[0] + u ** 3 * P3[0]; p.y = iu ** 3 * P0[1] + 3 * iu * iu * u * P1[1] + 3 * iu * u * u * P2[1] + u ** 3 * P3[1];
     const dx = 3 * iu * iu * (P1[0] - P0[0]) + 6 * iu * u * (P2[0] - P1[0]) + 3 * u * u * (P3[0] - P2[0]), dy = 3 * iu * iu * (P1[1] - P0[1]) + 6 * iu * u * (P2[1] - P1[1]) + 3 * u * u * (P3[1] - P2[1]);
-    p.tilt = clamp(Math.atan2(dy, dx) * .35, -.45, .2); p.dir = Math.atan2(dy, dx); p.flap = Math.sin((t - 25) * 2 * Math.PI * (BPM / 60) * 2) * .95 + .55; p.sq = t < 25.12 ? .82 : 1; p.s = lerp(150, 125, k);
+    p.tilt = clamp(Math.atan2(dy, dx) * .35, -.45, .2); p.dir = Math.atan2(dy, dx); p.flap = Math.sin((t - 25) * 2 * Math.PI * (BPM / 60) * 2) * .95 + .55; p.sq = t < 25.12 ? .82 : 1; p.s = 150 * (1 + .8 * Math.sin(Math.PI * prog(t, 25.05, 26.8))) * lerp(1, .82, k);
     if (t > 27.6) { const h = t - 27.6; p.x += Math.sin(h * 1.3) * 40; p.y += Math.sin(h * 2.1) * 18; p.tilt = Math.sin(h * 1.3) * .08 - .1; } }
   return p;
 }
@@ -270,7 +273,7 @@ function outer(t) {
     const k = t - 15;
     const c = chick(t); at(c.x, c.y, 1, 0, () => bird(c));
     if (k < 2.2) { at(-k * 260, eb - EH / 2 - 260 * k + 520 * k * k, 1, -k * 3.2, () => egg(EW, EH, 'top')); }   // cap flies left
-    const shA = 1 - prog(t, 20.6, 21.6); if (shA > 0) at(lerp(0, -170, prog(t, 20.6, 21.6)) + (k < .3 ? k * 40 : 12), eb + 34 * prog(t, 20.6, 21.6), 1, -prog(t, 20.6, 21.6) * .5, () => at(0, -EH / 2, 1, 0, () => { if (shA > .5) egg(EW, EH, 'bottom'); }));
+    const sk = easeIn(prog(t, 15.85, 16.75)); if (sk < 1) at(-sk * 380 + (k < .3 ? k * 40 : 12) * (1 - sk), eb - 150 * Math.sin(Math.min(sk, .6) / .6 * Math.PI / 2) + 520 * Math.max(0, sk - .6) ** 2 * 6, 1, -sk * 2.4, () => at(0, -EH / 2, 1, 0, () => egg(EW, EH, 'bottom')));   // the chick shoves the shell out
     if (k < .5) { const r = rng(3); for (let j = 0; j < 14; j++) { const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 200 + r() * 160; at(Math.cos(a) * sp * k, eb - EH * .55 + Math.sin(a) * sp * k + 500 * k * k, 1, j + k * 8, () => { P(SHELL, POLY([[-7, -4], [7, -5], [5, 5], [-6, 4]])); S(LINE, POLY([[-7, -4], [7, -5], [5, 5], [-6, 4]]), 2); }); } }
   }
   nestFront();
@@ -298,7 +301,7 @@ function inside(t) {
   ctx.save(); ctx.strokeStyle = WHITE; ctx.globalAlpha = .8; ctx.lineCap = 'round'; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(X - yr * .1, yy - yr * .1, yr * .8, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke(); ctx.restore();
   // cells dividing on the beats (2.5 → 5)
   if (t >= 2.5 && t < 5.6) { const n = t < b(5) ? 1 : t < b(6) ? 2 : t < b(7) ? 4 : 8; const pop = back(prog(t - (n === 1 ? 2.5 : b(4 + Math.log2(n))), 0, .25), 2.2);
-    const cx = X, cy = yy - yr * .5, R = lerp(46, 70, prog(t, 2.5, 5)); const a = 1 - prog(t, 5.1, 5.6);
+    const cx = X, cy = yy - yr * .5, R = lerp(56, 84, prog(t, 2.5, 5)); const a = 1 - prog(t, 5.1, 5.6);
     if (a > 0) { P([.05, .45 * a, 0], E(cx, cy, R * 1.5, R * 1.1), false);
       for (const [dx, dy, rr] of cellPositions(n, R)) { P([.1 * a, .8 * a, .05 * a], E(cx + dx * pop, cy + dy * pop * .75, rr * .92 * pop, rr * .8 * pop)); S([0, .6 * a, .9 * a], E(cx + dx * pop, cy + dy * pop * .75, rr * .92 * pop, rr * .8 * pop), 3); KO(E(cx + dx * pop - rr * .3, cy + dy * pop * .75 - rr * .3, rr * .18, rr * .14)); } } }
   // vessels grow over the yolk (5 → 7.5), heart pulses on every beat
@@ -310,26 +313,33 @@ function inside(t) {
     if (beat > .4 && a > 0) for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; S([0, .9 * a, .4 * a], POLY([[X + Math.cos(an) * hr * 1.6, yy - yr * .3 + Math.sin(an) * hr * 1.6], [X + Math.cos(an) * hr * 2.4, yy - yr * .3 + Math.sin(an) * hr * 2.4]], false), 4); } }
   // embryo (7.5 → 12.5)
   const g = prog(t, 7.2, 12.5);
-  if (g > 0) { const S2 = lerp(120, 470, easeOut(g)); embryo(X - 10, lerp(yy - yr - S2 * .1, Y - h * .14, easeOut(g)), S2, g); }
+  if (g > 0) { const S2 = lerp(130, 450, Math.pow(g, .85)); embryo(X - 10, lerp(yy - yr - S2 * .05, Y - h * .14, ease(g)), S2, g); }
   ctx.restore();
   S([0, .25, .6], inner, 2.5); S(LINE, shell, 5);
   // shell pores
   const r = rng(9); for (let i = 0; i < 70; i++) { const a = r() * Math.PI * 2; const px = X + (w * .485) * Math.sin(a) * (1 - .13 * Math.cos(a)), py = Y - (h * .487) * Math.cos(a); P([.2, .3, .5], E(px, py, 2.5, 1.6, a), false); }
 }
 function embryo(x, y, s, g) {
+  // a real embryo: curled like a comma inside a clear amnion sac, huge dark eye, limb buds; the beak forms late
   ctx.save(); ctx.translate(x, y); const lw = s * .012 + 2;
-  const sk = mixD([.3, .5, 0], [.35, .55, .05], g), skd = [.4, .7, .1];
-  S(LINE, () => { ctx.beginPath(); ctx.arc(0, s * .12, s * .4, -.6 * Math.PI, .55 * Math.PI); }, s * lerp(.3, .5, g) + lw * .9);
-  S(sk, () => { ctx.beginPath(); ctx.arc(0, s * .12, s * .4, -.6 * Math.PI, .55 * Math.PI); }, s * lerp(.3, .5, g));
-  P(skd, E(s * .06, s * .14, s * .34, s * .38)); P(sk, E(s * .0, s * .08, s * .28, s * .3), false); S(LINE, E(s * .06, s * .14, s * .34, s * .38), lw);
-  const limb = (lx, ly, a, L, Wd) => at(lx, ly, 1, a, () => { P(skd, E(0, 0, L, Wd)); S(LINE, E(0, 0, L, Wd), lw); });
-  limb(s * .22, s * .02, -.4, s * lerp(.08, .24, g), s * lerp(.05, .1, g)); limb(s * .06, s * .48, .3, s * lerp(.07, .2, g), s * lerp(.05, .08, g));
-  if (g > .55) { const r = rng(3), k = clamp((g - .55) * 2.2); for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, rr = s * .3 * Math.sqrt(r()); S([0, .2 * k, .5 * k], POLY([[s * .06 + Math.cos(a) * rr, s * .14 + Math.sin(a) * rr], [s * .06 + Math.cos(a) * rr - s * .05, s * .14 + Math.sin(a) * rr + s * .02]], false), 2); } }
-  const hx = -s * .12, hy = -s * .38, hr = s * lerp(.34, .29, g);
-  P(sk, E(hx, hy, hr, hr)); S(LINE, E(hx, hy, hr, hr), lw);
-  if (g > .4) { const k = clamp((g - .4) * 3), bk = POLY([[hx + hr * .75, hy], [hx + hr * 1.45, hy + hr * .42], [hx + hr * .6, hy + hr * .55]]); P([k, .2 * k, 0], bk); S(mixD([0, 0, 0], LINE, k), bk, lw); if (k > .5) KO(E(hx + hr * 1.25, hy + hr * .3, hr * .06, hr * .06)); }
-  P(DARK, E(hx + hr * .15, hy - hr * .05, hr * .5, hr * .5)); KO(E(hx + hr * .32, hy - hr * .24, hr * .14, hr * .14)); KO(E(hx - hr * .02, hy + hr * .14, hr * .06, hr * .06));
-  ctx.restore();
+  ctx.globalAlpha = .55; P([.02, .03, .1], E(s * .04, s * .04, s * .66, s * .74), false); ctx.globalAlpha = 1; S([.05, .1, .35], E(s * .04, s * .04, s * .66, s * .74), 2.5);
+  ctx.globalAlpha = lerp(.72, 1, prog(g, .35, .85));
+  const sk = mixD([.22, .42, 0], [.33, .52, .04], g), skd = [.38, .64, .08];
+  const N = 24, cx = 0, cy = s * .1, R = s * .36, th = s * lerp(.15, .25, g), outer = [], inner = [];
+  for (let i = 0; i <= N; i++) { const u = i / N, a = lerp(-.62, .72, u) * Math.PI, w = th * Math.pow(1 - u, .9) + s * .015;
+    outer.push([cx + Math.cos(a) * (R + w), cy + Math.sin(a) * (R + w)]); inner.push([cx + Math.cos(a) * (R - w), cy + Math.sin(a) * (R - w)]); }
+  const body = SMOOTH([...outer, ...inner.reverse()]); P(sk, body); S(LINE, body, lw);
+  const kb = prog(g, .4, .95); if (kb > 0) { const be = E(s * .06, s * .14, s * .32 * kb, s * .36 * kb); P(skd, be); S(LINE, be, lw); }
+  P([.2, .9, .2], E(s * .12, s * .02, s * .05 * (1 - kb * .5), s * .05 * (1 - kb * .5)), false);   // heart seen through the skin
+  const bud = (lx, ly, a, L, Wd) => at(lx, ly, 1, a, () => { const e = E(0, 0, L, Wd); P(skd, e); S(LINE, e, lw * .8); });
+  bud(s * .3, s * .0, -.5, s * lerp(.05, .22, g), s * lerp(.04, .09, g)); bud(s * .16, s * .5, .35, s * lerp(.05, .19, g), s * lerp(.035, .075, g));
+  if (g > .72) { const r = rng(3), k = prog(g, .72, 1); for (let i = 0; i < 34; i++) { const a = r() * Math.PI * 2, rr = s * .28 * Math.sqrt(r()); S([.05 * k, .25 * k, .55 * k], POLY([[s * .06 + Math.cos(a) * rr, s * .14 + Math.sin(a) * rr], [s * .06 + Math.cos(a) * rr - s * .05, s * .14 + Math.sin(a) * rr + s * .02]], false), 2); } }
+  const hx = -s * .1, hy = -s * .34, hr = s * lerp(.3, .26, g);
+  const hp = E(hx, hy, hr, hr * .96); P(sk, hp); S(LINE, hp, lw);
+  const kk = prog(g, .72, .95); if (kk > 0) { const bk = POLY([[hx + hr * .78, hy - hr * .05], [hx + hr * (.9 + .5 * kk), hy + hr * .35], [hx + hr * .66, hy + hr * .5]]); P([kk, .25 * kk, 0], bk); S(LINE, bk, lw); }
+  P(DARK, E(hx + hr * .15, hy - hr * .02, hr * .5, hr * .48));
+  if (g > .55) { KO(E(hx + hr * .32, hy - hr * .2, hr * .13 * prog(g, .55, .8), hr * .13 * prog(g, .55, .8))); }
+  ctx.globalAlpha = 1; ctx.restore();
 }
 
 // ---------- cameras per shot ----------
@@ -337,15 +347,15 @@ function cam(t, si) {
   const L = (t - CUT[si]) / (CUT[si + 1] - CUT[si]);
   switch (SHOT_NAMES[si]) {
     case 'title': { const dive = easeIn(prog(t, 1.85, 2.5)); return { world: 'out', cx: lerp(0, 0, dive), cy: lerp(-170, -122, dive), k: lerp(1.85, 2.0, L) * Math.pow(9, dive) }; }
-    case 'cells': return { world: 'in', cx: 540, cy: 1080, k: lerp(1.0, 1.03, L) };
-    case 'heart': return { world: 'in', cx: 540, cy: 1060, k: lerp(1.03, 1.1, L) };
-    case 'embryo': return { world: 'in', cx: 540, cy: 1040, k: 1.0 };
+    case 'cells': { const e = ease(prog(t, 2.6, 4.7)); return { world: 'in', cx: 540, cy: lerp(1080, 950, e), k: lerp(1.0, 2.2, e) }; }
+    case 'heart': { const e = ease(prog(t, 5.15, 7.3)); return { world: 'in', cx: 540, cy: lerp(1000, 1070, e), k: lerp(1.75, 1.05, e) }; }
+    case 'embryo': return { world: 'in', cx: lerp(560, 530, L), cy: lerp(1060, 1000, L), k: lerp(1.0, 1.14, ease(L)) };
     case 'embryoClose': return { world: 'in', cx: 530, cy: 900, k: lerp(1.5, 1.38, L) };
     case 'egg': return { world: 'out', cx: 0, cy: -110, k: lerp(3.2, 3.35, L) };
     case 'hatch': return { world: 'out', cx: 40, cy: -140, k: lerp(4.4, 4.2, L) };
     case 'grow': return { world: 'out', cx: lerp(40, 60, L), cy: lerp(-130, -120, L), k: lerp(3.1, 2.5, ease(L)) };
     case 'practice': return { world: 'out', cx: 30, cy: -110, k: 2.4 };
-    case 'flight': { const k = ease(prog(t, 25, 27.5)); return { world: 'out', cx: lerp(30, 180, k), cy: lerp(-110, -620, k), k: lerp(2.4, 1.05, k) }; }
+    case 'flight': { const c = chick(t), e = easeOut(prog(t, 25, 25.45)), z = ease(prog(t, 25.9, 27.5)); const tx = lerp(30, c.x * .75, e), ty = lerp(-110, c.y - 95, e); return { world: 'out', cx: lerp(tx, 180, z), cy: lerp(ty, -620, z), k: lerp(2.4, 1.05, z) }; }
   }
 }
 
@@ -401,7 +411,7 @@ const FIBRE = (() => { const c = document.createElement('canvas'); c.width = W; 
 function draw(frame) {
   // stop-motion: the picture changes on twos (15 new drawings a second), but a cut is never delayed
   const tr = frame / FPS; let t = Math.floor(frame / 2) * 2 / FPS; for (const c of CUT) if (c > t && c <= tr + 1e-6) t = c;
-  BOIL = Math.floor(frame / 2); LAYOUT = []; K = 0;
+  BOIL = Math.floor(frame / 2); LAYOUT = []; K = 0; PIECE = 0;
   ctx = main; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(PAPERC, 0, 0);
   ctx.save(); drawInk(t); ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(FIBRE, 0, 0); ctx.globalCompositeOperation = 'source-over';
