@@ -147,5 +147,8 @@ description: Decides which installed drawing, painting, design, animation or vid
 - تعديل بسيط على عمل قائم ← عدّل بنفس المهارة التي صنعته، لا تبدأ بأخرى.
 - لا أدوات متوفرة (لا متصفح، لا WebGPU، لا Blender) ← تجنب المهارات التي تحتاجها: `painterly-video` و`oil-painting` (WebGPU/متصفح)، `animation-direction` و`cartoon-motion` بنسخة 3D (Blender).
 
+## قبل البدء: اقرأ الدروس
+اقرأ `.learnings/LESSONS.md` إن وُجد، وطبّق أي درس يخص المهارة المختارة.
+
 ## قبل البدء: أعلن اختيارك في سطر واحد
 مثال: «القائدة: anidoodle. المساندة: drawing (quadruped)، procedural-clouds، disney-animation-rule-skill، ffmpeg.» ثم ابدأ.
