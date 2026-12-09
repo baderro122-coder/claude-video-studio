@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Cairo;src:url("file:///root/.fonts/Cairo.ttf");font-weight:200 1000;}
+html,body{margin:0;background:#000}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,DUR=30.5;
+const cv=document.getElementById('c'),X=cv.getContext('2d');
+const off=document.createElement('canvas');off.width=W;off.height=H;const O=off.getContext('2d');
+
+// ---------- utils ----------
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eOut=t=>1-Math.pow(1-clamp(t),3);
+const eInOut=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const eBack=t=>{t=clamp(t);const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+
+// ---------- background ----------
+const bok=(()=>{const r=rng(7),a=[];for(let i=0;i<55;i++)a.push({x:r()*W,y:r()*H,s:20+r()*90,v:4+r()*14,a:.03+r()*.07,h:160+r()*50});return a})();
+function bg(c,T){
+  const g=c.createRadialGradient(W*.5,H*.42,80,W*.5,H*.5,H*.75);
+  g.addColorStop(0,'#0f3a44');g.addColorStop(.55,'#082431');g.addColorStop(1,'#030d14');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(const b of bok){
+    const y=((b.y-T*b.v)%H+H)%H, x=b.x+Math.sin(T*.3+b.y)*20;
+    const rg=c.createRadialGradient(x,y,0,x,y,b.s);
+    rg.addColorStop(0,`hsla(${b.h},70%,70%,${b.a})`);rg.addColorStop(1,`hsla(${b.h},70%,70%,0)`);
+    c.fillStyle=rg;c.beginPath();c.arc(x,y,b.s,0,7);c.fill();
+  }
+}
+function vignette(c){
+  const g=c.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.72);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+}
+
+// ---------- bacteria ----------
+// rod / coccus (L==2R -> sphere). o: hue, seed, flag, pili, pinch, alpha, spiky, glow
+function bact(c,x,y,L,R,ang,t,o={}){
+  const hue=o.hue??165, sd=o.seed??1, al=o.alpha??1, pinch=o.pinch??0;
+  if(al<=0.01)return;
+  c.save();c.translate(x,y);c.rotate(ang);c.globalAlpha*=al;
+  const hl=Math.max(0,L/2-R);
+  const half=xx=>{const e=Math.max(0,Math.abs(xx)-hl)/R;const b=Math.sqrt(Math.max(0,1-e*e));
+    return R*b*(1-pinch*0.92*Math.exp(-Math.pow(xx/(R*0.55),2)))};
+  const r=rng(sd);
+  // flagellum
+  if(o.flag){
+    c.lineCap='round';
+    for(let k=0;k<(o.flag>1?2:1);k++){
+      c.beginPath();
+      const ph=k*1.7;
+      for(let s=0;s<=1.001;s+=.02){
+        const px=-L/2-s*L*0.95, py=Math.sin(s*13-t*11+ph)*R*0.42*Math.min(1,s*3)+(k?R*.25:0)*s;
+        s===0?c.moveTo(-L/2+R*.2,py*0):c.lineTo(px,py);
+      }
+      c.strokeStyle=`hsla(${hue+10},70%,75%,.55)`;c.lineWidth=Math.max(2,R*.06);c.stroke();
+    }
+  }
+  // pili / spikes
+  const np=o.pili||0;
+  for(let i=0;i<np;i++){
+    const xx=(r()-.5)*L*.95, side=r()<.5?-1:1, h=half(xx);
+    const len=R*(o.spiky?0.35+r()*.25:0.22+r()*.25)*(1+0.08*Math.sin(t*3+i));
+    const tx=xx+(r()-.5)*R*.3;
+    c.beginPath();c.moveTo(xx,side*h*.95);c.lineTo(tx,side*(h+len));
+    c.strokeStyle=o.spiky?`hsla(${hue},80%,70%,.8)`:`hsla(${hue},60%,80%,.45)`;
+    c.lineWidth=o.spiky?Math.max(2,R*.08):Math.max(1.2,R*.03);c.stroke();
+    if(o.spiky){c.fillStyle=`hsla(${hue},90%,75%,.9)`;c.beginPath();c.arc(tx,side*(h+len),Math.max(2,R*.06),0,7);c.fill();}
+  }
+  // body path
+  const N=70;c.beginPath();
+  for(let i=0;i<=N;i++){const xx=-L/2+L*i/N;const yy=-half(xx);i?c.lineTo(xx,yy):c.moveTo(xx,yy)}
+  for(let i=N;i>=0;i--){const xx=-L/2+L*i/N;c.lineTo(xx,half(xx))}
+  c.closePath();
+  const g=c.createLinearGradient(0,-R,0,R);
+  g.addColorStop(0,`hsla(${hue},65%,62%,.92)`);g.addColorStop(.5,`hsla(${hue},60%,42%,.88)`);g.addColorStop(1,`hsla(${hue+8},65%,26%,.92)`);
+  c.shadowColor=`hsla(${hue},90%,60%,${o.glow??.6})`;c.shadowBlur=R*.6;
+  c.fillStyle=g;c.fill();c.shadowBlur=0;
+  c.save();c.clip();
+  // cytoplasm speckles (ribosomes)
+  for(let i=0;i<Math.min(60,L*R/600);i++){
+    const xx=(r()-.5)*L*.9, yy=(r()-.5)*R*1.6;
+    c.fillStyle=`hsla(${hue+30},80%,80%,${.25+r()*.3})`;
+    c.beginPath();c.arc(xx+Math.sin(t*1.5+i)*2,yy,Math.max(1.2,R*.035),0,7);c.fill();
+  }
+  // nucleoid (DNA tangle), one per daughter when pinched
+  const cents=pinch>.35?[-L*.27,L*.27]:[0];
+  for(const cx of cents){
+    c.beginPath();
+    const a1=1+r()*2,a2=2+r()*3,a3=3+r()*4,p1=r()*6,p2=r()*6;
+    const sx=(pinch>.35?L*.16:L*.24), sy=R*.42;
+    for(let s=0;s<=1;s+=.0015){
+      const u=s*Math.PI*2*7;
+      const px=cx+sx*(Math.sin(u*a1*.33+p1)*.7+Math.sin(u*a3*.31+t*.6)*.3);
+      const py=sy*(Math.cos(u*a2*.29+p2)*.7+Math.sin(u*a1*.53+t*.5)*.3);
+      s?c.lineTo(px,py):c.moveTo(px,py);
+    }
+    c.strokeStyle=`hsla(${hue+45},95%,78%,.6)`;c.lineWidth=Math.max(1,R*.022);c.stroke();
+  }
+  // specular
+  const sg=c.createLinearGradient(0,-R,0,0);sg.addColorStop(0,'rgba(255,255,255,.28)');sg.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=sg;c.fillRect(-L/2,-R,L,R*.75);
+  c.restore();
+  // membranes
+  c.lineWidth=Math.max(2,R*.07);c.strokeStyle=`hsla(${hue},85%,82%,.85)`;c.stroke();
+  c.save();c.scale(.86,.8);c.lineWidth=Math.max(1,R*.03);c.strokeStyle=`hsla(${hue},85%,85%,.3)`;c.stroke();c.restore();
+  c.restore();
+}
+function spiral(c,x,y,len,th,ang,t,hue=190,al=1){
+  c.save();c.translate(x,y);c.rotate(ang);c.globalAlpha*=al;c.lineCap='round';
+  const path=()=>{c.beginPath();for(let s=0;s<=1.001;s+=.01){const px=-len/2+s*len,py=Math.sin(s*Math.PI*2*2.5-t*3)*th*1.4;s?c.lineTo(px,py):c.moveTo(px,py)}};
+  path();c.shadowColor=`hsla(${hue},90%,60%,.6)`;c.shadowBlur=th;
+  c.strokeStyle=`hsla(${hue},85%,82%,.9)`;c.lineWidth=th*1.15;c.stroke();c.shadowBlur=0;
+  path();c.strokeStyle=`hsla(${hue},60%,40%,1)`;c.lineWidth=th*.95;c.stroke();
+  path();c.strokeStyle=`hsla(${hue},70%,62%,1)`;c.lineWidth=th*.5;c.stroke();
+  c.translate(0,-th*.18);path();c.strokeStyle=`rgba(255,255,255,.25)`;c.lineWidth=th*.15;c.stroke();
+  c.restore();
+}
+
+// ---------- text ----------
+function txt(c,s,x,y,size,t0,t,o={}){
+  const p=eOut((t-t0)/0.5); if(p<=0)return;
+  c.save();c.globalAlpha*=p*(o.alpha??1);
+  c.font=`${o.w??800} ${size}px Cairo`;c.direction='rtl';c.textAlign=o.align??'center';c.textBaseline='middle';
+  c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=18;c.shadowOffsetY=4;
+  c.fillStyle=o.color??'#ffffff';c.fillText(s,x,y+(1-p)*34);
+  c.restore();
+}
+function plate(c,y,h,a){ // soft dark band behind text
+  const g=c.createLinearGradient(0,y-h/2,0,y+h/2);
+  g.addColorStop(0,'rgba(2,10,16,0)');g.addColorStop(.25,`rgba(2,10,16,${a})`);g.addColorStop(.75,`rgba(2,10,16,${a})`);g.addColorStop(1,'rgba(2,10,16,0)');
+  c.fillStyle=g;c.fillRect(0,y-h/2,W,h);
+}
+const MINT='#7CF5C8',GOLD='#FFD166',RED='#FF6B6B';
+
+// ---------- scenes ----------
+const swarm=(()=>{const r=rng(11),a=[];for(let i=0;i<16;i++){const L=90+r()*150;a.push({x:r()*W,y:r()*H,L,R:L*(.26+r()*.08),ang:r()*6.28,v:25+r()*40,hue:150+r()*45,seed:i+3,sph:r()<.25,turn:(r()-.5)*.3})}return a})();
+function S1(c,t){
+  for(const b of swarm){
+    const ang=b.ang+Math.sin(t*.8+b.seed)*.25+b.turn*t;
+    const x=((b.x+Math.cos(ang)*b.v*t)%(W+300)+W+300)%(W+300)-150;
+    const y=((b.y+Math.sin(ang)*b.v*t)%(H+300)+H+300)%(H+300)-150;
+    const sc=eBack((t-b.seed*.04)/0.7);
+    if(b.sph)bact(c,x,y,b.R*2*sc,b.R*sc,ang,t,{hue:b.hue,seed:b.seed,pili:6,alpha:.85});
+    else bact(c,x,y,b.L*sc,b.R*sc,ang,t,{hue:b.hue,seed:b.seed,flag:1,pili:8,alpha:.85});
+  }
+  plate(c,930,880,.72);
+  txt(c,'في جسمك الآن',540,620,84,0.25,t);
+  const n=lerp(0,38,eOut((t-0.8)/1.3));
+  if(t>0.8)txt(c,String(Math.round(n)),540,850,290,0.8,t,{color:GOLD,w:900});
+  txt(c,'تريليون بكتيريا',540,1060,96,1.1,t);
+  txt(c,'تقريبًا بعدد خلايا جسمك كلها!',540,1210,56,2.4,t,{color:MINT,w:700});
+}
+function leader(c,ax,ay,lx,ly,t0,t,label){
+  const p=eInOut((t-t0)/0.45);if(p<=0)return;
+  c.save();c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=3;
+  c.beginPath();c.moveTo(ax,ay);c.lineTo(lerp(ax,lx,p),lerp(ay,ly,p));c.stroke();
+  c.fillStyle=MINT;c.beginPath();c.arc(ax,ay,9*eBack((t-t0)/.3),0,7);c.fill();
+  c.restore();
+  const dy=ly<ay?-40:40;
+  txt(c,label,lx,ly+dy,46,t0+.3,t,{w:700});
+}
+function S2(c,t){
+  txt(c,'ما هي البكتيريا؟',540,330,92,0.1,t);
+  txt(c,'كائن حيّ من خلية واحدة… بلا نواة',540,440,50,0.5,t,{color:MINT,w:700});
+  const sc=lerp(.6,1,eBack(t/0.8)), sway=Math.sin(t*1.1)*.035;
+  const cx=560,cy=960;
+  c.save();c.globalAlpha*=clamp(t/0.4);
+  bact(c,cx,cy,600*sc,130*sc,sway,t,{hue:165,seed:42,flag:2,pili:26});
+  c.restore();
+  const P=(lx,ly)=>[cx+lx*Math.cos(sway)-ly*Math.sin(sway),cy+lx*Math.sin(sway)+ly*Math.cos(sway)];
+  let a;
+  a=P(170,-126);leader(c,a[0],a[1],820,700,1.2,t,'جدار الخلية');
+  a=P(-30,20);leader(c,a[0],a[1],620,1250,2.0,t,'المادة الوراثية');
+  a=P(-480,0);leader(c,a[0],a[1],190,790,2.8,t,'سوط للحركة');
+  a=P(140,172);leader(c,a[0],a[1],870,1200,3.6,t,'شعيرات');
+  plate(c,1480,260,.5);
+  txt(c,'طولها 1 إلى 5 ميكرومتر فقط',540,1440,58,4.3,t,{color:GOLD});
+  txt(c,'عشرات منها تصطف على عرض شعرة واحدة',540,1530,42,4.7,t,{w:600});
+}
+function S3(c,t){
+  txt(c,'ثلاثة أشكال رئيسية',540,360,88,0.1,t);
+  const rows=[[680,'كروية','مثل: المكورات العنقودية'],[1010,'عصوية','مثل: الإشريكية القولونية'],[1340,'حلزونية','مثل: الملوية البوابية']];
+  rows.forEach(([y,n,ex],i)=>{
+    const t0=0.5+i*0.8, s=eBack((t-t0)/0.6);
+    if(s>0){
+      c.save();c.globalAlpha*=clamp((t-t0)/.3);
+      c.fillStyle='rgba(255,255,255,.05)';c.strokeStyle='rgba(124,245,200,.25)';c.lineWidth=2;
+      c.beginPath();c.roundRect(80,y-140,920,280,40);c.fill();c.stroke();c.restore();
+      const sx=290;
+      if(i===0){const r=rng(5);for(let k=0;k<7;k++){const a=k*0.9+(k?0:0),d=k?62:0;bact(c,sx+Math.cos(a)*d*s+Math.sin(t*2+k)*3,y+Math.sin(a)*d*s,72*s,36*s,0,t,{hue:150,seed:k+9,pili:4})}}
+      if(i===1)bact(c,sx+20,y,260*s,62*s,Math.sin(t*1.3)*.08,t,{hue:170,seed:21,flag:1,pili:12});
+      if(i===2)spiral(c,sx,y,300*s,30*s,-0.1,t,195);
+    }
+    txt(c,n,750,y-35,76,t0+.1,t);
+    txt(c,ex,750,y+50,38,t0+.3,t,{color:MINT,w:600});
+  });
+}
+// division
+const AX=[0,1,0,1,0], D=[200,190,100,95,50], LG=[300,230,170,120,90,68];
+function cellPos(n,i){let x=0,y=0;for(let k=0;k<n;k++){const bit=(i>>(n-1-k))&1,s=bit?1:-1;AX[k]?y+=s*D[k]:x+=s*D[k]}return[x,y]}
+function S4(c,t){
+  txt(c,'تتكاثر بالانقسام',540,320,92,0.1,t);
+  txt(c,'خلية تصبح خليتين كل 20 دقيقة تقريبًا',540,425,48,0.4,t,{color:MINT,w:700});
+  const cx=540,cy=930, ts=[0.9,1.6,2.3,3.0,3.7], sd=0.65;
+  let g=0;for(const s of ts)if(t>=s+sd)g++;
+  const cur=ts[g]!==undefined&&t>=ts[g]?(t-ts[g])/sd:-1; // split progress
+  const n=g, cnt=1<<n;
+  for(let i=0;i<cnt;i++){
+    const [px,py]=cellPos(n,i), L=LG[n], R=L*.3, axis=AX[n]??0;
+    const ang=axis?Math.PI/2:0, hue=160+((i*37)%30);
+    if(cur<0){bact(c,cx+px,cy+py,L,R,ang+Math.sin(t*2+i)*.04,t,{hue,seed:i+1,pili:L>100?8:0});continue}
+    const p=cur;
+    if(p<.45){const q=eInOut(p/.45);bact(c,cx+px,cy+py,L*(1+.6*q),R,ang,t,{hue,seed:i+1,pinch:q,pili:L>100?8:0});}
+    else{
+      const q=eOut((p-.45)/.55), L2=LG[n+1], na=(AX[n+1]??0)?Math.PI/2:0;
+      for(const s of[-1,1]){
+        const d=lerp(L*.4,D[n],q), dx=axis?0:s*d, dy=axis?s*d:0;
+        const Lc=lerp(L*.8,L2,q), a=lerp(ang,na,q);
+        bact(c,cx+px+dx,cy+py+dy,Lc,Lc*.3,a,t,{hue,seed:i*2+(s>0)+1,pili:Lc>100?8:0});
+      }
+    }
+  }
+  const shown=Math.min(32,cnt*(cur>=.45?2:1));
+  plate(c,1460,360,.7);
+  if(t<4.5){const w={1:'خلية واحدة',2:'خليتان',4:'4 خلايا',8:'8 خلايا',16:'16 خلية',32:'32 خلية'}[shown];txt(c,w,540,1420,110,0.9,t,{color:GOLD,w:900});}
+  else{
+    const big=lerp(32,2097152,eOut((t-4.5)/0.7));
+    txt(c,'بعد 7 ساعات فقط:',540,1350,56,4.5,t,{w:700});
+    txt(c,fmt(big),540,1470,120,4.5,t,{color:GOLD,w:900});
+    txt(c,'خلية من خلية واحدة!',540,1575,46,4.7,t,{color:MINT,w:700});
+  }
+}
+const good=(()=>{const r=rng(31),a=[];for(let i=0;i<6;i++)a.push({x:150+r()*300,y:-130+r()*260,a:r()*6,L:100+r()*60,s:i+50});return a})();
+const bad=(()=>{const r=rng(77),a=[];for(let i=0;i<2;i++)a.push({x:200+i*170,y:(r()-.5)*120,a:r()*6,L:120+r()*30,s:i+90});return a})();
+function S5(c,t){
+  txt(c,'هل كلها ضارة؟',540,320,96,0.1,t);
+  txt(c,'لا! أغلبها غير ضار… وكثير منها مفيد',540,430,50,0.5,t,{color:MINT,w:700});
+  const panel=(y,h,t0,col,list,hue,spiky,title,lines,tc)=>{
+    const p=eOut((t-t0)/.5);if(p<=0)return;
+    c.save();c.globalAlpha*=p;c.translate(0,(1-p)*40);
+    c.fillStyle='rgba(255,255,255,.05)';c.strokeStyle=col;c.lineWidth=3;
+    c.beginPath();c.roundRect(70,y-h/2,940,h,44);c.fill();c.stroke();
+    c.save();c.beginPath();c.roundRect(70,y-h/2,940,h,44);c.clip();
+    list.forEach((b,i)=>{const a=b.a+Math.sin(t*.9+i)*.5+t*.2;
+      bact(c,b.x+Math.cos(a)*14*Math.sin(t+i),y+b.y*(h/400)+Math.sin(a)*10,b.L,b.L*(spiky?.38:.3),a,t,{hue,seed:b.s,flag:spiky?0:1,pili:spiky?14:6,spiky})});
+    c.restore();c.restore();
+    txt(c,title,950,y-h/2+90,64,t0+.2,t,{align:'right',color:tc});
+    lines.forEach((l,i)=>txt(c,l,950,y-h/2+175+i*62,42,t0+.4+i*.15,t,{align:'right',w:600}));
+  };
+  panel(810,460,0.9,'rgba(124,245,200,.55)',good,155,false,'مفيدة',['تساعد على هضم الطعام','وتصنع فيتامين K'],MINT);
+  panel(1310,440,2.4,'rgba(255,107,107,.55)',bad,355,true,'قلة منها مُمرِضة',['تسبب أمراضًا','مثل السل والكوليرا'],RED);
+}
+const bub=(()=>{const r=rng(99),a=[];for(let i=0;i<34;i++)a.push({x:r()*W,d:r()*1.2,s:30+r()*110,v:700+r()*600,w:r()*6});return a})();
+function S6(c,t){
+  // leftover germs being washed
+  const r=rng(3);
+  for(let i=0;i<9;i++){const x=120+r()*840,y=500+r()*1100,k=clamp(1-(t-0.4-i*.07)/0.6);
+    bact(c,x,y-(1-k)*200,120*k,36*k,r()*6,t,{hue:355,seed:i+200,pili:10,spiky:true,alpha:k})}
+  for(const b of bub){
+    const tt=t-b.d; if(tt<0)continue;
+    const y=H+b.s-tt*b.v, x=b.x+Math.sin(tt*2+b.w)*30;
+    if(y<-b.s)continue;
+    c.save();
+    const g=c.createRadialGradient(x-b.s*.3,y-b.s*.3,b.s*.1,x,y,b.s);
+    g.addColorStop(0,'rgba(255,255,255,.22)');g.addColorStop(.7,'rgba(180,230,255,.06)');g.addColorStop(.92,'rgba(200,240,255,.35)');g.addColorStop(1,'rgba(200,240,255,0)');
+    c.fillStyle=g;c.beginPath();c.arc(x,y,b.s,0,7);c.fill();
+    c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=2;c.beginPath();c.arc(x,y,b.s*.96,Math.PI*1.1,Math.PI*1.45);c.stroke();
+    c.restore();
+  }
+  plate(c,930,760,.72);
+  txt(c,'احمِ نفسك',540,660,76,0.6,t,{color:MINT});
+  txt(c,'اغسل يديك بالماء والصابون',540,800,62,0.9,t);
+  txt(c,'20 ثانية',540,960,150,1.2,t,{color:GOLD,w:900});
+  txt(c,'على الأقل',540,1100,62,1.4,t);
+  txt(c,'تابع لمزيد من عجائب العلم',540,1260,44,2.1,t,{color:MINT,w:600});
+}
+const SC=[[S1,0,5],[S2,5,11],[S3,11,16],[S4,16,21.5],[S5,21.5,27],[S6,27,30.5]];
+window.render=function(T){
+  X.globalAlpha=1;bg(X,T);
+  for(const [f,s,e] of SC){
+    const a=(s===0?1:clamp((T-(s-.2))/.4))*(e>=DUR?1:clamp(((e+.2)-T)/.4));
+    if(a<=0)continue;
+    O.clearRect(0,0,W,H);O.globalAlpha=1;f(O,T-s);
+    X.globalAlpha=a;X.drawImage(off,0,0);X.globalAlpha=1;
+  }
+  vignette(X);
+  const fo=clamp((T-(DUR-0.45))/0.45);if(fo>0){X.fillStyle=`rgba(0,0,0,${fo})`;X.fillRect(0,0,W,H)}
+};
+window.ready=document.fonts.load('800 50px Cairo').then(()=>document.fonts.load('600 50px Cairo')).then(()=>true);
+</script></body></html>

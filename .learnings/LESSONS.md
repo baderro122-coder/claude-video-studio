@@ -7,3 +7,6 @@
 - [2026-12-09] المستخدم يريد مهارات من GitHub لا مهارات مبنية ذاتيًا ← ← ابحث في GitHub أولًا، وابنِ فقط إن لم يوجد وأخبره.
 - [2026-12-09] painterly-video توقف عند مهلة ساعة ← بطيء جدًا بدون كرت شاشة ← اعرض على 720×1280 وعلى مقاطع بـ --start/--end ثم ادمج.
 - [2026-12-09] ملفات .skill رُفضت ← وصف أطول من 1024، أكثر من 200 ملف، اسم محجوز أو فيه claude، مجلد .claude-plugin ← افحص هذه الحدود قبل الإرسال.
+- [2026-12-09] لا يوجد خط عربي في الحاوية ← fc-list فارغ من العربية ← حمّل Cairo من raw.githubusercontent.com/google/fonts/main/ofl/cairo/ إلى ~/.fonts (رابط github.com/raw يُرفض).
+- [2026-12-09] import 'playwright' فشل في .mjs ← ESM لا يقرأ NODE_PATH ← استخدم .cjs مع require.
+- [2026-12-09] فيديو شرح علمي بالكود نجح بسرعة ← Canvas في HTML بدالة render(T) + Playwright screenshot jpeg → ffmpeg image2pipe (~12 إطار/ث) + موسيقى numpy ← نمط افتراضي للشورتس التوضيحية.
