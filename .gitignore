@@ -4,3 +4,5 @@ work/**/frames/
 *.tmp
 .DS_Store
 svg_preview.png
+work/package.json
+work/package-lock.json
