@@ -6,3 +6,10 @@ work/**/frames/
 svg_preview.png
 work/package.json
 work/package-lock.json
+# ملفات العمل الوسيطة (لا تُرفع)
+work/*/stills*/
+work/*/frames/
+work/*/*.mp4
+work/*/*.wav
+work/*/*.log
+work/*/*sheet*.png
