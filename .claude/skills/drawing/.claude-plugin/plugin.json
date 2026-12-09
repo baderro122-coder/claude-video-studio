@@ -1,0 +1,22 @@
+{
+  "name": "drawing",
+  "version": "1.0.0",
+  "description": "Draws a subject by hand on a real canvas, one mark at a time, the way a person would: loose gesture, straight-line block-in, flat colour, then ink, with every stage checked against the subject. No image model. Use when asked to draw, sketch, illustrate, ink, redraw or restyle a picture by hand.",
+  "author": {
+    "name": "Jonas Chapuis",
+    "url": "https://github.com/jchapuis"
+  },
+  "homepage": "https://github.com/jchapuis/drawing-skill",
+  "repository": "https://github.com/jchapuis/drawing-skill",
+  "license": "MIT",
+  "keywords": [
+    "drawing",
+    "illustration",
+    "sketch",
+    "art",
+    "hand-drawn",
+    "tldraw",
+    "claude-code",
+    "skill"
+  ]
+}

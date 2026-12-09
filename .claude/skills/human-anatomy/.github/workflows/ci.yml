@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  examples:
+    name: Rebuild the examples
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Regression tests
+        run: |
+          test_deps="$(mktemp -d)"
+          trap 'rm -rf "$test_deps"' EXIT
+          npm install --prefix "$test_deps" --no-audit --no-fund --ignore-scripts react@19.3.0 react-dom@19.3.0 typescript@5.9.3 esbuild@0.28.2
+          NODE_PATH="$test_deps/node_modules" node --test scripts/*.test.mjs
+
+      - name: Gait cycle
+        run: |
+          node examples/gait-cycle/build.mjs
+          node examples/gait-cycle/build.mjs --light
+
+      - name: Foot pronation
+        run: |
+          node examples/foot-pronation/build.mjs
+          node examples/foot-pronation/build.mjs --light
+
+      - name: Countermovement jump
+        run: |
+          node examples/countermovement-jump/build.mjs
+          node examples/countermovement-jump/build.mjs --light
+
+      - name: Knee joint
+        run: |
+          node examples/knee-joint/build.mjs
+          node examples/knee-joint/build.mjs --light
+
+      - name: Calf raise
+        run: |
+          node examples/calf-raise/build.mjs
+          node examples/calf-raise/build.mjs --light
+
+      - name: Hip abductors
+        run: |
+          node examples/hip-abductors/build.mjs
+          node examples/hip-abductors/build.mjs --light
+
+      - name: Committed pages are unchanged
+        run: |
+          git status --short
+          git diff --stat --exit-code
+          test -z "$(git status --porcelain)"
