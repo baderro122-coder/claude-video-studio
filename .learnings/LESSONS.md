@@ -11,3 +11,6 @@
 - [2026-12-09] فيديو دورة الماء: نهر يبدأ من تلة ويتعرّج كموجة منتظمة، أشجار بنفس الحجم ملاصقة للنهر، جبال مثلثات متطابقة، غيوم شفافة متكررة ← رُسمت بلا منظور ولا رجوع لـ landscape.md ← طبّق قسم «دقة رسم الطبيعة» في CLAUDE.md على كل لقطة.
 
 - 2026-12-09 Finding reference videos in the cloud session: YouTube, Vimeo, archive.org, blender.org are blocked; Wikimedia upload works but rate-limits (429), so download one file at a time with pauses; public GitHub repos clone fine (use `--filter=blob:none --no-checkout` then `git ls-tree -r --name-only`, never `ls-tree -l`, which downloads every blob). Pro After Effects animations as Lottie JSON (airbnb/lottie-web, lottie-android) give exact keyframes and easing. Rule: learn craft numbers, log them in motion-craft-lessons/references/research-log.md.
+- [2026-12-26] طلب «نفس فكرة الموقع» فُهم صفحة واحدة والمطلوب كتاب يُقلَّب ← الشكل لم يكن محسومًا ← اذكر للمستخدم الشكل المفهوم في أول سطر قبل البناء.
+- [2026-12-26] النص القرآني: لا يُكتب من الذاكرة أبدًا ← استخرجه من `@quran.ws/text` (نص وخط مجمع الملك فهد بأسطر مصحف المدينة)، وقارنه بمصدر ثانٍ، ثم طابق النص المعروض في المتصفح بالمصدر. مثال جاهز: `work/kahf-book/src/`.
+- [2026-12-26] في صفحة RTL العنصر المطلق بلا `left` يبدأ من اليمين ← حدّد `left:0` صراحةً. وخط Reem Kufi يصعّب قراءة الأسماء (مثل «لح») ← الأسماء بخط Amiri عريض.
