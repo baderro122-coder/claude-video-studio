@@ -1,0 +1,3 @@
+# إعداد النسخة العامة. يوضع بجوار مجلد site وفيه index.html و404.html وshare.jpg وicon.png
+[build]
+  publish = "site"
