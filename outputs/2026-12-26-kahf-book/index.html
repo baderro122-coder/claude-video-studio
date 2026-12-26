@@ -117,7 +117,7 @@ body{margin:0;color:var(--ink);font:17px/1.7 Amiri,serif;overflow:hidden;display
 .txt .frame{justify-content:center;padding-inline:7cqw}
 .box{display:grid;gap:1.8cqh;justify-items:center;width:100%;min-height:0}
 .box.tall{height:100%;grid-template-rows:minmax(0,1fr) auto;padding-bottom:1cqh}#book:not(.long) .box.tall{font-size:clamp(13px,min(4.2cqw,3.6cqh),23px)}      /* صفحة المصدر أطول الصفحات نصًا: يصغر خطها مع قصر الشاشة */
-.txt p{margin:0;text-wrap:balance}
+.txt p{margin:0}.txt :is(p,small){text-wrap:balance}
 .txt small{font-size:max(13px,.76em);line-height:1.7}
 .txt .q{font-family:Hafs;font-size:clamp(20px,6.2cqw,34px);line-height:1.9}
 .txt .shut{width:100%}
@@ -186,13 +186,13 @@ nav button:disabled{opacity:.42;cursor:default}
 #tl>.src{margin:0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;line-height:1.75}
 .long .txt{font-size:clamp(15px,2.2vw,18px)}.long .txt .frame{justify-content:flex-start;padding-top:calc(5cqw + 4cqh)}      /* صفحة تُمرَّر: النص من أعلاها لا من وسطها */
 :is(nav button:not(#tf),.idx button,.give,#stage,#tl):focus-visible,#tx:focus-visible svg{outline:3px solid var(--focus);outline-offset:2px}
-#where:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}#tl:focus-visible{outline-offset:-4px}#tl:focus:not(:focus-visible){outline:0}
+#where:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}#tl:focus-visible{outline-offset:-4px}#tl:focus:not(:focus-visible){outline:0}.q{outline:0!important}
 #seek:focus-visible~#knob::before{outline:3px solid var(--focus);outline-offset:2px}
 @media(min-width:721px) and (min-height:501px),(min-width:560px) and (min-height:501px) and (max-height:520px){#where{flex-direction:row;gap:16px;height:30px;white-space:nowrap;justify-self:center;min-width:min(350px,100%)}#where>#lbl{flex-flow:row;gap:.3em}#where>#lbl i{display:inline}#tf::after{inset:-2px 0 -11px}nav{grid-template:"prev st next" auto "prev bar next" 28px "prev where next" auto/auto minmax(0,1fr) auto}}
 /* الجوال بالعرض: الصفحة بعرض الشاشة، والأدوات في لوحة على يسارها */
 @media(max-height:500px) and (orientation:landscape){
  body{grid-template:minmax(0,1fr)/minmax(0,1fr) calc(clamp(240px,34%,300px) + env(safe-area-inset-left))}
- #stage{margin:0;padding-right:env(safe-area-inset-right);scrollbar-gutter:stable}
+ #stage{margin:0;padding-right:env(safe-area-inset-right);scrollbar-gutter:stable;--drop:0 0 9px var(--sh1),0 0 4px var(--sh2)}      /* ظل بعرض الهامش، فلا يُقص عند حافة منطقة التمرير */
  nav{grid-template:"st st" 42px "bar bar" 36px "where where" 56px "prev next" 48px/1fr 1fr;width:100%;margin:auto 0;padding:0 14px 0 calc(14px + env(safe-area-inset-left))}
  #mode{grid-area:where;align-self:center;margin:0}#where{margin-inline-start:76px}}
 /* بلا WebGL2: زجاج مبسّط من المتصفح نفسه */
@@ -378,6 +378,8 @@ const read=a=>{const s=span();if(!s)return;half=a>s[2]?'R':'L';fill();tafs.hidde
  tl.focus({preventScroll:true});wake()};
 const closeT=()=>{if(!up.to)return;up.to=0;tf.setAttribute('aria-expanded',false);if(tafs.contains(document.activeElement))tf.focus({preventScroll:true});
  for(const i of spots)i.className='hl bye';if(spots[0])spots[0].onanimationend=unspot;wake()};      // تبقى الآية مظللة لحظة، فيعرف القارئ أين كان
+// إطار التركيز لمن يستعمل لوحة المفاتيح، لا لمن يلمس: فتح اللوحة وإغلاقها ينقلان التركيز، فيظهر الإطار حول الزر بلا داعٍ
+for(const k of['pointerdown','keydown'])addEventListener(k,()=>{for(const e of[tl,$('where')])e.classList.toggle('q',k==='pointerdown')},true);
 // رأس اللوحة يُسحب: تتبع الإصبع وتُغلق إذا نزل بها، وإلا رجعت
 tb.addEventListener('mousedown',e=>e.preventDefault());      // وإلا ظلّل Safari النص أثناء السحب بالفأرة
 tb.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;tb.setPointerCapture(e.pointerId);td={y:e.clientY,tr:[[e.timeStamp,e.clientY]]}});
